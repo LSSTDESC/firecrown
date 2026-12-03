@@ -8,23 +8,48 @@ release compatibility, and scientific test expectations.
 ### 1.1 Likelihood and Model Components
 
 **Observable**:
-A physical quantity or field whose observed value or statistical summary can be compared with a model prediction. Examples include galaxy number density, weak-lensing shear, CMB lensing convergence, supernova apparent magnitude, and a binned cluster count or property.
+Something whose measured value, or a statistical summary of its measurements, can be compared with a model prediction. For example, a supernova's apparent magnitude can be compared directly with a prediction, while weak-lensing shear can be compared through its angular power spectrum.
+
+**Theoretical prediction**:
+The value a specified model predicts for an observable or a statistical summary of one or more observables, at specified model parameter values.
+
+**Likelihood**:
+A function of the model parameters obtained by evaluating the probability mass or density of the fixed observed data under the model.
 
 **Cosmological tracer**:
-A physical population or field whose spatial distribution or projected signal carries information about an underlying cosmological field. Examples include galaxies, quasars, galaxy clusters, intensity fields, weak-lensing shear, and weak-lensing or CMB convergence. A cosmological tracer need not directly trace the matter density field.
+In Firecrown's scientific vocabulary, an observable used as a probe of the matter density distribution. The observable need not measure matter density directly: galaxy number density traces it through the clustering of galaxies, while weak-lensing shear and CMB lensing convergence probe matter along the line of sight.
+
+What matters is which part of the observable the analysis uses as signal, not merely whether matter affects the measurement. In a weak-lensing analysis of galaxy shapes, the distortions caused by intervening matter are the signal; intrinsic shapes contribute shape noise and, when correlated, intrinsic alignments that must be accounted for. In an analysis of primordial CMB B-modes, the signal of interest is the polarization sourced by primordial gravitational waves, and the effect of lensing by intervening matter is a contaminant. The observed B-modes are therefore not being used as a cosmological tracer in that analysis. A lensing convergence map reconstructed from CMB polarization, by contrast, is a cosmological tracer when used to probe the matter distribution.
+
+Not every observable serves as a cosmological tracer. For example, supernova apparent magnitudes used to infer the relation between distance and redshift do not serve this role, even though the data can be identified by a SACC tracer.
+
+**Systematic**:
+An effect represented in a likelihood model because it changes the relation between the inferred observable and its idealized theoretical counterpart.
+_Avoid_: modeling choice
+
+**Modeling choice**:
+A selected prescription or assumption used to predict an observable, such as assuming a cosmological constant or using the Limber approximation. A systematic is an effect, such as a shear calibration bias; choosing to represent that bias with one multiplicative parameter per redshift bin is a modeling choice.
+_Avoid_: systematic
+
+### 1.2 Gauss Family Likelihoods
+
+**Gauss family likelihood**:
+A likelihood based on the chi-squared discrepancy between a data vector and a theory vector, with their difference weighted by the inverse covariance. Examples include the multivariate Gaussian and Student's t likelihoods used in Firecrown.
 
 **Statistic**:
-A Firecrown model component that represents either an observable or a statistical summary derived from one or more observables. It exposes the corresponding observed values as a data vector and computes model predictions as a theory vector. Examples include a supernova apparent magnitude, a binned cluster count, a binned cluster shear profile, and a two-point correlation of galaxy number density or weak-lensing shear.
+A Firecrown model component that supplies a data vector and computes the corresponding theory vector for an observable or a statistical summary of one or more observables. Examples include a supernova apparent magnitude, a binned cluster count, a binned cluster shear profile, and a two-point correlation.
 
 **Data vector**:
 The ordered observed or supplied values for the selected statistic entries.
 
 **Theory vector**:
-The ordered model predictions corresponding one-for-one to a data vector.
+The ordered theoretical predictions corresponding one-for-one to the entries of a data vector.
+
+### 1.3 Galaxy Samples and Two-Point Measurements
 
 **Source**:
-A Firecrown model component associated with one SACC tracer name that describes a projected observable and creates one or more Firecrown `Tracer` objects for a two-point statistic.
-_Avoid_: source galaxy, galaxy sample
+A Firecrown model component associated with one SACC tracer name that describes a projected observable and creates one or more Firecrown `Tracer` objects for a two-point statistic. A galaxy sample is a population the component can describe, not the component itself.
+_Avoid as names for this component_: source galaxy, galaxy sample
 
 **Firecrown `Tracer`**:
 A Firecrown wrapper around one CCL tracer, with a tracer component name and optional 3D-field, perturbation-theory, and halo-model information.
@@ -36,16 +61,6 @@ The name of a contribution represented by a Firecrown `Tracer`, such as `shear`,
 **CCL tracer**:
 A `pyccl.Tracer` describing the projection of a sky observable for use in angular spectra. It may contain one or more contributions that CCL combines linearly.
 _Avoid_: Source, SACC tracer, Firecrown `Tracer`
-
-**Systematic**:
-An effect represented in a likelihood model because it changes the relation between the inferred observable and its idealized theoretical counterpart.
-_Avoid_: modeling choice
-
-**Modeling choice**:
-A selected prescription or assumption used to predict an observable. A choice's placement in a `Source` or in `ModelingTools` does not by itself determine whether it is also a systematic.
-_Avoid_: systematic
-
-### 1.2 Galaxy Samples and Two-Point Measurements
 
 **Tomographic bin**:
 A named galaxy-bin descriptor containing a redshift grid, an inferred redshift distribution, and the measurement types available for that bin.
@@ -60,10 +75,10 @@ Firecrown metadata derived from a SACC tracer for use in constructing a two-poin
 _Avoid_: SACC tracer, CCL tracer, Firecrown `Tracer`
 
 **Lens sample**:
-A foreground galaxy population whose density or clustering provides the lensing or clustering field in a two-point analysis. The role does not by itself enforce redshift ordering.
+A galaxy population whose number density provides the galaxy density field in a two-point analysis, such as a galaxy clustering or galaxy-galaxy lensing analysis. The role does not by itself enforce redshift ordering.
 
 **Source-galaxy sample**:
-A background galaxy population whose shapes provide a weak-lensing shear measurement. The role does not by itself enforce redshift ordering or imply a Firecrown `Source`.
+A galaxy population whose shapes provide a weak-lensing shear measurement. The role does not by itself enforce redshift ordering or imply a Firecrown `Source`.
 _Avoid_: Source
 
 **Harmonic space**:
@@ -77,7 +92,7 @@ _Avoid_: configuration space, angular-correlation space
 An inclusive rule that selects two-point measurements by the statistic's native coordinate: `ell` in harmonic space or `theta` in real space. For windowed bandpowers, an observation may also be retained or removed according to window support.
 _Avoid_: physical-distance cut
 
-### 1.3 SACC Data
+### 1.4 SACC Data
 
 **SACC tracer**:
 A named data-side object in a SACC file that data points refer to and that may carry calibration or bin metadata, such as an inferred redshift distribution, a map beam, survey information, or cluster-bin coordinates. A SACC tracer may also carry no attributes beyond its name.
@@ -141,4 +156,4 @@ An advisory, technically non-blocking sample of environment rebuildability for a
 A reference redshift distribution or angular spectrum retaining the inputs supplied to SACC, or copies of those inputs, for comparison with extracted results.
 
 **Synthetic SACC observation**:
-A supplied test value for a recognized SACC observable, such as an angular power spectrum, angular correlation, or windowed bandpower. It is neither a survey measurement nor necessarily a theory prediction or physically plausible realization; a value with an unknown data-type label has no established observable interpretation.
+A supplied test value for a recognized SACC measurement type, such as an angular power spectrum, angular correlation, or windowed bandpower. It is not a survey measurement and need not be a theory prediction or a physically plausible realization; an unknown data-type label does not establish what the value represents.

@@ -117,8 +117,14 @@ Galaxies, quasars, clusters, line-intensity fields, and weak-lensing fields are
 common examples. This broad scientific use explains terms such as “tracer
 bias,” “tomographic tracer,” and “lens/source tracers.”
 
-That broad meaning is useful, but it is not identical to any single software
-object in Firecrown, SACC, or CCL:
+The [Firecrown glossary](../../GLOSSARY.md) reserves **cosmological tracer** for
+an observable used to probe the matter density distribution. A signal does
+not qualify merely because intervening matter affects it: for example, CMB
+lensing convergence can probe the matter distribution, while lensing is a
+contaminant in a search for primordial CMB B-modes.
+
+Neither the broader scientific usage nor Firecrown's narrower convention is
+identical to any single software object in Firecrown, SACC, or CCL:
 
 - A **SACC tracer** is a data identity and possible calibration container.
 - A **CCL tracer** is a theory-side projection model.
@@ -133,9 +139,9 @@ define a data vector or forward model. In Firecrown, a `Statistic` exposes the
 data and theory vectors, while one or more `Source` and `Tracer` objects may
 participate in constructing a two-point theory vector.
 
-Also, the idea that every tracer traces dark matter should not be part of the
-definition. It is a useful property of some large-scale-structure tracers, but
-CCL and SACC both admit tracers that are not naturally described this way.
+The matter-density criterion applies to **cosmological tracer**, not to the
+software terms. CCL and SACC both admit objects called tracers that are not used
+to probe the matter distribution.
 
 ## Additional meanings of “source”
 
@@ -194,6 +200,7 @@ Use unqualified **tracer** only when the surrounding audience has already
 established a single meaning. In API documentation and tutorials, first use:
 
 - **SACC tracer** or **SACC tracer name** for SACC-side objects and strings;
+- **cosmological tracer** for an observable used to probe the matter density distribution;
 - **CCL tracer** for `pyccl.Tracer`;
 - **Firecrown `Tracer`** for the Firecrown wrapper;
 - **tracer component name** for values such as `shear` or `galaxies`;
