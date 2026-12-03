@@ -152,7 +152,7 @@ to target multiple branches without any duplication.
 | :--- | :--- |
 | `.github/ci-branches.json` | **The single source of truth** for which long-lived branches are tested nightly. Edit only this file to add or remove a branch. |
 | `.github/workflows/ci-reusable.yml` | The single source of truth for all CI job definitions (all three stages). Called by the other two workflows. Never triggered directly by GitHub events. |
-| `.github/workflows/ci.yml` | Triggered on every `pull_request` event. Calls `ci-reusable.yml` for main PR validation and also defines a non-blocking, path-filtered rebuild-drift canary job for dependency-impacting changes. There is no push trigger: all commits to long-lived branches arrive via merged PRs (which have already run CI), and the nightly workflow covers ongoing health checks. |
+| `.github/workflows/ci.yml` | Triggered on every `pull_request` event. Calls `ci-reusable.yml` for main PR validation and defines the non-blocking, path-filtered PR rebuild canary for dependency-impacting changes. There is no push trigger: all commits to long-lived branches arrive via merged PRs (which have already run CI), and the nightly workflow covers ongoing health checks. |
 | `.github/workflows/nightly.yml` | Triggered by the daily cron schedule. Reads `ci-branches.json` at runtime to build the branch matrix, then calls `ci-reusable.yml` once per branch. |
 | `.github/conda-lock/` | Contains unified lockfiles (`py{version}.conda-lock.yml`) for all supported Python versions (3.12-3.14). |
 | `.github/scripts/generate_conda_locks.sh` | Script to regenerate lockfiles. Run via `make conda-lock`. |
@@ -218,7 +218,7 @@ aligns pull request environment behavior with nightly mode.
 
 To preserve dependency-drift signal in pull request context,
 `.github/workflows/ci.yml` defines a routing and admission job plus a
-non-blocking rebuild-drift canary. The routing job uses the production
+non-blocking PR rebuild canary. The routing job uses the production
 `.github/scripts/route_pr_rebuild_canary.py` decision logic against the PR diff.
 It conservatively routes dependency declarations, Python/project requirements,
 locks, generators, build/check entry points, and GitHub configuration changes.
@@ -230,9 +230,9 @@ was not admitted while the consistency job remains failed independently.
 For relevant changes with consistent inputs, the canary performs a fresh
 Linux/Python 3.12 rebuild from `environment.yml`-derived `env_tmp.yml`. The
 rebuild is advisory: authors investigate failures and reviewers accept
-unresolved canary risk before merge. Its sample does not establish behavior on
-other environments, Firecrown runtime compatibility, or agreement with locked
-versions.
+unresolved canary risk before merge. This samples environment rebuildability; it
+does not establish rebuildability for other environments, Firecrown runtime
+compatibility, or agreement with locked versions.
 
 ### Adding or removing a supported branch
 

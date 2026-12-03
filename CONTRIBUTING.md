@@ -83,16 +83,16 @@ to conda's version library; pip checks use `packaging` in the invoking environme
 `make pre-commit` runs this check for you.
 
 Pull request CI runs the dependency consistency check on every PR, independent
-of canary routing. Routing examines the PR diff and conservatively includes
-dependency declarations, Python/project requirements, locks, generators,
-build/check entry points, and GitHub configuration. An unrelated change skips
-the fresh rebuild with a reason; a routing error fails visibly. A failed
-consistency check remains mandatory and the admission report explains why the
-fresh rebuild did not run. The rebuild itself remains advisory: authors must
-investigate failures, and reviewers must accept any unresolved canary risk
-before merge. A workflow check does not establish that the repository's GitHub
-required-check settings include the consistency gate. Those settings are
-managed separately.
+of routing for the PR rebuild canary. Routing examines the PR diff and
+conservatively includes dependency declarations, Python/project requirements,
+locks, generators, build/check entry points, and GitHub configuration. An
+unrelated change skips the fresh rebuild with a reason; a routing error fails
+visibly. The consistency check remains mandatory. If it fails, the admission
+report explains why the fresh rebuild did not run. The rebuild itself remains
+advisory: authors must investigate failures, and reviewers must accept any
+unresolved canary risk before merge. A workflow check does not establish that
+the repository's GitHub required-check settings include the consistency gate.
+Those settings are managed separately.
 
 The manifest has three groups.
 
