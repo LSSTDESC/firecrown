@@ -18,23 +18,21 @@ It lacks required information, and contains some incorrect and out-of-date infor
 
 In this tutorial we describe the handling of systematic uncertainties in Firecrown.
 
-In Firecrown, *systematics* are used to modify the way a theory object works, so that the prediction made by the modified theory object reflects an effect not present in the original theory.
-Often they are characterized by some unknown parameter which can be marginalized over in analysis.
+A *systematic* is an effect that changes the relation between the inferred observable and its idealized theoretical counterpart.
+Choosing how to represent the effect is a *modeling choice*. The model can include unknown parameters to marginalize over in the analysis.
 
-Systematics do not act on the output of the theory predictions.
-Instead, they act on *source-argument objects*, which are *data classes*[^dataclass] that contain the configuration data needed by the theory.
+The `SourceSystematic` interface acts on *source-argument objects*, which are *data classes*[^dataclass] that hold inputs to the prediction, rather than on the resulting theory vector.
 
 A source-argument object encapsulates the information used by a `Source` to create its Firecrown `Tracer` objects.
 A `SourceSystematic` object modifies a source-argument object in some way.
 `Source` objects such as `NumberCounts`, `WeakLensing`, and `CMBConvergence` require configuration details, calibration inputs, and model parameters.
 
-In Firecrown, a source represents an observable that contributes to the construction of two-point statistics (like auto-correlations or cross-correlations).
-Examples of observables represented by sources include galaxy number density, weak lensing shear, or CMB lensing convergence.
-Sources connect these observables to their theoretical predictions using tools like the Core Cosmology Library (CCL).
-By representing specific observational data, sources enable the computation of likelihoods in cosmological analyses.
+In Firecrown, each `Source` is associated with one SACC tracer name and describes a projected observable for a two-point statistic.
+Examples of these observables include galaxy number density, weak-lensing shear, and CMB lensing convergence.
+The `Source` creates Firecrown `Tracer` objects that wrap Core Cosmology Library (CCL) tracers for computing predictions; it does not supply the measured values of the statistic.
 For more, visit the [introductory article](intro_article.qmd).
 
-Galaxy `Source` classes share a common requirement: a redshift distribution.
+Galaxy `Source` classes share a common requirement: an inferred redshift distribution.
 To address this, we use a shared `SourceGalaxyArgs` class, which includes the redshift distribution, a generic `scale` parameter, and a `field` parameter specifying the power spectrum field to use.
 The CMB lensing convergence source is not a `SourceGalaxy` subclass; it uses `CMBConvergenceArgs`, including a source redshift for the CMB last-scattering surface, and does not use the galaxy redshift-distribution argument hierarchy.
 
@@ -44,8 +42,8 @@ For instance, the `PhotoZShift` object modifies the redshift distribution in a `
 The subclasses `WeakLensingArgs` and `NumberCountsArgs` inherit from `SourceGalaxyArgs` and add additional fields specific to weak lensing and number counts, respectively.
 The `WeakLensingSystematic` and `NumberCountsSystematic` classes inherit from `SourceGalaxySystematic` using Python's *generics* to enforce that they can only be applied to `WeakLensingArgs` and `NumberCountsArgs` objects, respectively.
 
-We will use the number counts systematic `PTNonLinearBiasSystematic`[^ptnlbs] to illustrate the use of systematics in Firecrown.
-A class diagram for this systematic is shown below.
+We will use `PTNonLinearBiasSystematic`[^ptnlbs] to illustrate the API. Despite the class name, choosing a perturbation-theory prescription for galaxy bias is a modeling choice.
+A class diagram for this component is shown below.
 
 [^ptnlbs]: `firecrown.likelihood.number_counts.PTNonLinearBiasSystematic` is the full name of this class.
 
@@ -103,19 +101,19 @@ Give a simple-to-understand and non-contentious example here, one that we can us
 :::
 
 ::: {.callout-important}
-## Other things to write about in this section.
+## Per-bin and global configuration
 
-* per-bin systematics
-* global systematics
+* `per_bin_systematics`: configure separate instances and parameters for each bin
+* `global_systematics`: share an instance and its parameters across bins handled by the same factory
 
-Recall we are considering modifying the design so that systematics are recognized as being per-bin or "global", which means specific to a particular survey, but not a particular bin, based on either state information in the systematic or perhaps based on the type of the systematic.
+Sharing a parameter or giving each bin its own is a modeling choice, not a different systematic effect.
 :::
 
-A specific systematic may apply only to certain varieties of measurement, e.g. photometric redshifts an not spectroscopic redshifts.
+A systematic may affect only certain measurements; for example, photometric-redshift calibration bias applies to samples selected using photometric redshifts.
 
 The class `SourceSystematic`[^1] is the base class for all source systematics.
-A systematic represents a source of uncertainty in some measurement associated with a source.
-One concrete example is `PhotoZShift`[^2], which encapsulate a shift in the center of redshift bins for measurements based on photometric measurement of the redshift.
+Objects implementing this interface can model a systematic effect for a `Source`.
+For example, `PhotoZShift`[^2] models redshift calibration bias by shifting the inferred redshift distribution without changing bin membership or selection boundaries.
 
 [^1]: `firecrown.likelihood.SourceSystematic` is the full name of this class.
 

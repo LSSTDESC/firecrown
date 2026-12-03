@@ -1,25 +1,25 @@
 {{< include _definitions.qmd >}}
 
-For the Gaussian family of likelihoods, we have the base class `GaussFamily`.
+For Gauss family likelihoods, we have the base class `GaussFamily`.
 This is an abstract class that provides several features:
 
-`GaussFamily` currently has two subclasses: `ConstGaussian` and `StudentT`.
+`GaussFamily` subclasses include `ConstGaussian` and `StudentT`.
 `ConstGaussian` implements a multivariate Gaussian likelihood with a covariance matrix that is constant (meaning that the covariance matrix does not vary with the cosmology, nor with any sampled parameters of the models in the `ModelingTools`.)
 
 For any `GaussFamily` likelihood, one must have one or more `Statistic`s.
 `Statistic` is an abstract base class for components such as `TwoPoint`, `Supernova`, and the binned-cluster statistics.
-A `Statistic` provides access to observations (a *data vector*) and calculates predictions (a *theory vector*) based on a set of parameters (a *cosmology*).
+A `Statistic` supplies a *data vector* and computes a *theory vector* with one theoretical prediction per data entry at the specified model parameter values.
 A `Statistic` is responsible for reading its data from a `sacc.Sacc` object.
 A `Statistic` also has indices that are used to identify what blocks of covariance matrices in the `sacc.Sacc` object will be read.
 A given `sacc.Sacc` object may contain information from observations in many bins, but only those indicated by the indices in a `Statistic` will be read.
-`Statistic`s may also contain *systematics* that modify the theory vector it calculates.
+`Statistic`s may also use components that model systematic effects in the prediction.
 All `GaussFamily` likelihoods have an implementation of the `read` method that reads data covariance information from the provided `sacc.Sacc` object.
 These likelihoods use the indices from all of its (possibly many) `Statistic`s to build the covariance matrix for the likelihood.
 
 The class `firecrown.likelihood.TwoPoint` is a statistic that represents a two-point function.
 A `TwoPoint` object has two `Source`s, each associated with exactly one SACC tracer name.
 To calculate an autocorrelation, use the same `Source` twice.
-Each `Source` produces one or more Firecrown `Tracer`s, each of which wraps a [`pyccl.Tracer`](https://ccl.readthedocs.io/en/latest/api/pyccl.tracers.html#pyccl.tracers.Tracer).[^tracer]
+Each `Source` describes a projected observable and produces one or more Firecrown `Tracer`s, each of which wraps a CCL tracer ([`pyccl.Tracer`](https://ccl.readthedocs.io/en/latest/api/pyccl.tracers.html#pyccl.tracers.Tracer)).[^tracer]
 
 [^tracer]: From the CCL documentation:
     CCL tracers contain the information necessary to describe the projection of a given sky observable for cross-power spectra with other CCL tracers. They are composed of 4 main ingredients:
@@ -28,24 +28,18 @@ Each `Source` produces one or more Firecrown `Tracer`s, each of which wraps a [`
     An ell-dependent prefactor: normally associated with angular derivatives of a given fundamental quantity.
     The order of the derivative of the Bessel functions with which they enter the computation of the angular power spectrum.
 
-Sometimes a `Source` produces several Firecrown `Tracer`s because the projected observable contains multiple model contributions.
+Sometimes a `Source` produces several Firecrown `Tracer`s because the projected observable contains multiple model contributions. Each has a tracer component name (such as `shear` or `magnification`), distinct from the SACC tracer name.
 
 Currently, we have three implementations of `Source`: `NumberCounts`, `WeakLensing`, and `CMBConvergence`.
-The `NumberCounts` source represents a galaxy number count measurement in a given bin.
-Because galaxy number counts are often used as a lens sample, these `Source`s are usually labeled `lens`.
-The `WeakLensing` source represents a weak lensing measurement; these measurements result from light emitted by source galaxies being lensed by the matter distribution in the Universe.
-These `Source`s are usually labeled `src`, for their source-galaxy sample role.
-The `CMBConvergence` source represents CMB lensing convergence, using the CMB last-scattering surface as the source plane.
+The `NumberCounts` component describes the galaxy number density of a lens sample.
+The `WeakLensing` component describes the weak-lensing shear measured using the shapes of a source-galaxy sample.
+The `CMBConvergence` component describes CMB lensing convergence, using the CMB last-scattering surface as the source plane.
 It can be used in two-point statistics involving CMB convergence, including cross-correlations with galaxy observables.
 
-Systematic objects for `Source`s have a simple interface: for each source type, there is a *data class*[^dataclass] containing the information needed to build its Firecrown tracers.
-A source can have a list of systematics.
-When the source is evaluated, the list of systematics is iterated over, and the `apply` method of each is called, in order, given the previous value of the source and yielding a new value.
-If, for example, you have a source for weak lensing, and you want to move the distribution of $dN/dz$, to apply a bias, this can be done with a systematic.
-CMB convergence support currently provides a source and factor., but it does not have the same `SourceGalaxySystematic` hierarchy used by `NumberCounts` and `WeakLensing`.
+For each `Source` type, a *data class*[^dataclass] holds the inputs needed to build its Firecrown `Tracer` objects.
+A galaxy `Source` can have a list of objects that modify those inputs.
+When the `Source` is evaluated, each object's `apply` method takes the current argument object and returns the arguments for the next step.
+For example, `PhotoZShift` models redshift calibration bias by shifting the inferred redshift distribution $dN/dz$.
+The CMB convergence `Source` does not use the `SourceGalaxySystematic` hierarchy used by `NumberCounts` and `WeakLensing`.
 
-Firecrown does not currently make a clear distinction between "systematics" that really are systematic effects, and others that are more like modeling choices.
-As we discussed above, the `ModelingTools` object handles systematic effects that are related to modeling choices.
-We should do the same for the `Source` objects.
-Then, the systematic effects that are not related to modeling choices can be handled by the `Source` objects.
-We are working on improving this.
+The API uses names such as `SourceSystematic` for objects that configure the prediction. The effect being represented is a systematic; the prescription used to represent it, such as a separate redshift shift for each bin, is a modeling choice.
