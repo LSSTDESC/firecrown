@@ -106,9 +106,7 @@ class TrivialSourceGalaxy(SourceGalaxy[TrivialSourceGalaxyArgs]):
 def test_trivial_tracer_construction(empty_pyccl_tracer: pyccl.Tracer) -> None:
     trivial = Tracer(empty_pyccl_tracer)
     assert trivial.ccl_tracer is empty_pyccl_tracer
-    # If we have not assigned a name through the initializer, the name of the resulting
-    # Tracer object is the class name of the :class:`pyccl.Tracer` that was used to
-    # create it.
+    # By default the Firecrown Tracer's component name is the wrapped CCL class name.
     assert trivial.tracer_name == "Tracer"
     # If we have not supplied a field, and have not supplied a tracer_name, then the
     # field is "delta_matter".

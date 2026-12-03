@@ -202,7 +202,7 @@ def test_measurement_is_compatible() -> None:
 def test_extract_all_tracers_types_cells(
     sacc_galaxy_cells: SaccGalaxyHarmonicFixture,
 ) -> None:
-    """Verify harmonic tracers have the expected lens and source measurements.
+    """Verify harmonic measurement types for lens and source-galaxy SACC tracers.
 
     :param sacc_galaxy_cells: Harmonic SACC data with named expectations.
     """
@@ -222,7 +222,7 @@ def test_extract_all_tracers_types_cells(
 def test_extract_all_tracers_types_cwindows(
     sacc_galaxy_cwindows: SaccGalaxyWindowedFixture,
 ) -> None:
-    """Verify windowed tracers retain their lens and source measurement meanings.
+    """Verify lens and source-galaxy SACC tracer types for windowed bandpowers.
 
     :param sacc_galaxy_cwindows: Windowed SACC data with named expectations.
     """
@@ -242,9 +242,9 @@ def test_extract_all_tracers_types_cwindows(
 def test_extract_all_tracers_types_reals(
     sacc_galaxy_xis: SaccGalaxyRealFixture,
 ) -> None:
-    """Verify real tracers retain their lens and source measurement meanings.
+    """Verify real-space measurement types for lens and source-galaxy SACC tracers.
 
-    :param sacc_galaxy_xis: Real SACC data with named expectations.
+    :param sacc_galaxy_xis: Real-space SACC data with named expectations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
@@ -265,9 +265,9 @@ def test_extract_all_tracers_types_reals(
 def test_extract_all_tracers_types_reals_inverted(
     sacc_galaxy_xis_inverted: SaccGalaxyRealFixture,
 ) -> None:
-    """Correct inverted real tracer conventions while preserving measurement types.
+    """Correct reversed SACC tracer pairs while preserving measurement types.
 
-    :param sacc_galaxy_xis_inverted: Inverted real SACC data and named expectations.
+    :param sacc_galaxy_xis_inverted: Real-space SACC fixture with reversed tracer pairs.
     """
     sacc_data = sacc_galaxy_xis_inverted.sacc_data
 
@@ -318,7 +318,7 @@ def test_extract_all_tracers_types_xi_thetas_include_maybe(
 ) -> None:
     """Verify repeated real measured-type extraction returns equal results.
 
-    :param sacc_galaxy_xis: Real SACC data with named expectations.
+    :param sacc_galaxy_xis: Real-space SACC data with named expectations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
@@ -435,7 +435,7 @@ def test_check_two_point_consistence_real_mixing_cov(
 ) -> None:
     """Verify real consistency rejects measurements with mixed covariance names.
 
-    :param sacc_galaxy_xis: Real SACC data with named expectations.
+    :param sacc_galaxy_xis: Real-space SACC data with named expectations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
@@ -479,7 +479,7 @@ def test_check_two_point_consistence_real_non_unique_indices(
 ) -> None:
     """Verify real consistency rejects repeated indices within a measurement.
 
-    :param sacc_galaxy_xis: Real SACC data with named expectations.
+    :param sacc_galaxy_xis: Real-space SACC data with named expectations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
@@ -522,7 +522,7 @@ def test_check_two_point_consistence_real_indices_overlap(
 ) -> None:
     """Verify real consistency rejects indices shared between measurements.
 
-    :param sacc_galaxy_xis: Real SACC data with named expectations.
+    :param sacc_galaxy_xis: Real-space SACC data with named expectations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
@@ -759,7 +759,7 @@ def test_extract_all_measured_mixed_types_mixed_real_space(
     This test verifies behavior with real-space data (xi correlations)
     when mixed types are allowed.
 
-    :param sacc_galaxy_xis_src0_lens0: Source-lens real SACC data and expectations.
+    :param sacc_galaxy_xis_src0_lens0: Real-space shear-density SACC fixture.
     """
     sacc_data = sacc_galaxy_xis_src0_lens0.sacc_data
 

@@ -52,7 +52,7 @@ def test_cmb_convergence_read_systematics() -> None:
     """Test that read_systematics does nothing for CMB sources."""
     cmb_conv = CMBConvergence(sacc_tracer="cmb")
 
-    # Create a mock sacc data object
+    # An empty SACC object suffices because this method does not read from it.
     mock_sacc = sacc.Sacc()
 
     # This should not raise any errors and should do nothing

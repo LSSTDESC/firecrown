@@ -94,7 +94,7 @@ def test_linear_alignment_systematic_init_default() -> None:
 
 
 def test_linear_alignment_systematic_init_with_tracer() -> None:
-    """Test LinearAlignmentSystematic initialization with tracer."""
+    """Test LinearAlignmentSystematic initialization with a SACC tracer name."""
     systematic = wl.LinearAlignmentSystematic("test_tracer", alphag=2.0)
     assert hasattr(systematic, "ia_bias")
 
@@ -514,7 +514,7 @@ def test_photoz_shift_and_stretch() -> None:
 
 
 def test_select_field() -> None:
-    """Test SelectField systematic."""
+    """Test that SelectField stores the modeling choice of a 3D field."""
     systematic = wl.SelectField()
     assert hasattr(systematic, "field")
 
@@ -535,12 +535,10 @@ def test_weak_lensing_args_immutable() -> None:
 
 
 def test_systematic_with_none_tracer() -> None:
-    """Test systematics with None tracer name."""
-    # LinearAlignmentSystematic should accept None tracer
+    """Test alignment models with no SACC tracer name for the parameter prefix."""
     systematic = wl.LinearAlignmentSystematic(sacc_tracer=None)
     assert hasattr(systematic, "ia_bias")
 
-    # TattAlignmentSystematic should accept None tracer
     systematic2 = wl.TattAlignmentSystematic(sacc_tracer=None)
     assert hasattr(systematic2, "ia_a_1")
 

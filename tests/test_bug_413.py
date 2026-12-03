@@ -82,7 +82,7 @@ def test_calculate_pk(
 ) -> None:
     """Preserve power-spectrum symmetry when only one source has PT systematics.
 
-    :param sacc_galaxy_xis_lens0_lens1: Lens-lens real SACC data and expectations.
+    :param sacc_galaxy_xis_lens0_lens1: Real-space lens-lens SACC fixture.
     """
     # Set up a TwoPoint object in which the first source has a PT systematic
     # and the second source doe not have a PT systematic.

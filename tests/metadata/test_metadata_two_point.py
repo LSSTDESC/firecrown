@@ -991,11 +991,10 @@ def test_make_two_point_xy_valid_cmb_galaxy_needs_swap() -> None:
 
 
 def test_make_two_point_xy_missing_tracer_zdist() -> None:
-    """Test make_two_point_xy raises exception when tracer zdist not found.
+    """Reject a SACC tracer name without a corresponding projected field.
 
     Verifies that make_two_point_xy raises a ValueError with informative message
-    when a requested tracer name is not in the inferred galaxy z distributions
-    dictionary.
+    when a requested SACC tracer name is absent from the projected-field mapping.
     """
     x = TomographicBin(
         bin_name="shear_bin_0",
@@ -1003,9 +1002,9 @@ def test_make_two_point_xy_missing_tracer_zdist() -> None:
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
-    # Only provide one tracer in the dictionary
+    # Provide only one projected field.
     tomographic_dict: dict[str, ProjectedField] = {"shear_bin_0": x}
-    # But request two tracers (second one doesn't exist)
+    # Request two SACC tracer names; the second has no projected field.
     tracer_names = TracerNames("shear_bin_0", "shear_bin_1")
     data_type = harmonic(Galaxies.SHEAR_E, Galaxies.SHEAR_E)
 
@@ -1018,7 +1017,7 @@ def test_make_two_point_xy_missing_tracer_zdist() -> None:
 
 
 def test_make_two_point_xy_missing_x_measurement() -> None:
-    """Test make_two_point_xy when first tracer lacks required measurement."""
+    """Reject a first projected field lacking the required measurement type."""
     x = TomographicBin(
         bin_name="shear_bin_0",
         z=np.linspace(0, 1, 100),
@@ -1049,7 +1048,7 @@ def test_make_two_point_xy_missing_x_measurement() -> None:
 
 
 def test_make_two_point_xy_missing_y_measurement() -> None:
-    """Test make_two_point_xy when second tracer lacks required measurement."""
+    """Reject a second projected field lacking the required measurement type."""
     x = TomographicBin(
         bin_name="shear_bin_0",
         z=np.linspace(0, 1, 100),
@@ -1079,7 +1078,7 @@ def test_make_two_point_xy_missing_y_measurement() -> None:
 
 
 def test_make_two_point_xy_both_measurements_missing() -> None:
-    """Test make_two_point_xy when both tracers lack required measurements."""
+    """Reject two projected fields lacking the required measurement types."""
     x = TomographicBin(
         bin_name="counts_bin_0",
         z=np.linspace(0, 1, 100),
@@ -1143,13 +1142,13 @@ def test_extract_all_real_metadata_indices_no_swap(
     the SACC convention (measurement type order matches tracer order), no swap
     is performed.
 
-    :param sacc_galaxy_xis_src0_lens0: Source-lens real SACC data and expectations.
+    :param sacc_galaxy_xis_src0_lens0: Real-space shear-density SACC fixture.
     """
     sacc_data = sacc_galaxy_xis_src0_lens0.sacc_data
 
     indices = extract_all_real_metadata_indices(sacc_data)
 
-    # Should have at least one real measurement (galaxy_shearDensity_xi_t)
+    # Expect at least one real-space entry (galaxy_shearDensity_xi_t).
     assert len(indices) > 0
 
     # Find the shear-density measurement
@@ -1159,8 +1158,7 @@ def test_extract_all_real_metadata_indices_no_swap(
     assert len(shear_density_indices) > 0
 
     for idx in shear_density_indices:
-        # The first tracer should be source (SHEAR_T) and second should be lens
-        # (COUNTS)
+        # The source-galaxy SACC tracer supplies SHEAR_T; the lens supplies COUNTS.
         a, b = idx["tracer_types"]
         assert a == Galaxies.SHEAR_T
         assert b == Galaxies.COUNTS
@@ -1361,7 +1359,7 @@ def test_extract_all_harmonic_metadata_indices_no_swap(
     assert len(shear_density_indices) > 0
 
     for idx in shear_density_indices:
-        # The first tracer should be source (SHEAR_E) and second should be lens (COUNTS)
+        # The source-galaxy SACC tracer supplies SHEAR_E; the lens supplies COUNTS.
         a, b = idx["tracer_types"]
         assert a == Galaxies.SHEAR_E
         assert b == Galaxies.COUNTS
