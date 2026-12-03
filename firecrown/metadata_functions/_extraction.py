@@ -353,10 +353,10 @@ def _check_tracer_swap_needed(
 def extract_all_measured_types(
     sacc_data: sacc.Sacc, allow_mixed_types: bool = False
 ) -> tuple[dict[str, set[mdt.Measurement]], list[str]]:
-    """Extract all Measurement types associated with each tracer from a SACC object.
+    """Extract all Measurement types associated with each SACC tracer.
 
     This function analyzes the SACC data points to determine which Measurement types
-    are associated with each tracer (tomographic bin). Following the SACC convention, a
+    are associated with each SACC tracer. Following the SACC convention, a
     tracer should typically be associated with only one type of measurement (e.g.,
     galaxy shear, galaxy counts, or CMB convergence), as these represent distinct
     observational probes.
@@ -444,10 +444,10 @@ def extract_all_real_metadata_indices(
     allow_mixed_types: bool = False,
     allowed_data_type: None | list[str] = None,
 ) -> list[TwoPointRealIndex]:
-    """Extract all two-point function metadata from a sacc file.
+    """Extract structural metadata indices for real-space SACC measurements.
 
-    Extracts the two-point function measurement metadata for all measurements
-    made in real space  from a Sacc object.
+    The results identify SACC tracer names, data types, and associated
+    measurement types; they do not include the measured values.
     """
     tag_name = "theta"
     tracer_types, data_types = extract_all_measured_types(sacc_data, allow_mixed_types)
@@ -488,7 +488,7 @@ def extract_all_harmonic_metadata_indices(
     allow_mixed_types: bool = False,
     allowed_data_type: None | list[str] = None,
 ) -> list[TwoPointHarmonicIndex]:
-    """Extracts the two-point function metadata from a sacc file."""
+    """Extract structural metadata indices for harmonic-space SACC measurements."""
     tag_name = "ell"
     tracer_types, data_types = extract_all_measured_types(sacc_data, allow_mixed_types)
 

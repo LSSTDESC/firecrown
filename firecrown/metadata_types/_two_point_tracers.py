@@ -50,9 +50,10 @@ class ProjectedField(Protocol):
 
 @dataclass(frozen=True, kw_only=True)
 class TomographicBin(YAMLSerializable):
-    """Concrete tomographic bin holding redshift distribution arrays.
+    """Named galaxy-bin descriptor for a two-point Source.
 
-    This class is intentionally frozen and lightweight.
+    It records the SACC tracer name, the redshift grid and sampled inferred
+    redshift distribution, and the measurement types available for the bin.
     """
 
     bin_name: str
@@ -62,7 +63,7 @@ class TomographicBin(YAMLSerializable):
     type_source: TypeSource = TypeSource.DEFAULT
 
     def __post_init__(self) -> None:
-        """Validate the redshift resolution data.
+        """Validate the tomographic bin's name, calibration, and measurement types.
 
         - Make sure the z and dndz arrays have the same shape;
         - The measurement entries must be members of Measurement enum;
@@ -113,7 +114,7 @@ class TomographicBin(YAMLSerializable):
         # Exact same concrete type: compare contents
 
 
-# Backwards compatibility: keep the old name available
+# Backward-compatible name for the bin descriptor, not just its dN/dz array.
 InferredGalaxyZDist = TomographicBin
 
 
