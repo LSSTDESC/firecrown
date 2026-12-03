@@ -32,12 +32,12 @@ class Supernova(Statistic):
     def __init__(self, sacc_tracer: str) -> None:
         """Initialize a Type Ia supernova statistic.
 
-        The named tracer must be a :class:`~sacc.tracers.MiscTracer`. The tracer
-        name is also used as the parameter prefix, so the sampler-defined
-        absolute-magnitude parameter is named ``<sacc_tracer>_M``. Its default
-        value is :data:`SNIA_DEFAULT_M`.
+        The named SACC tracer must be a :class:`~sacc.tracers.MiscTracer`. Its
+        name identifies the measurements and is also the parameter prefix.
+        The sampler-defined absolute-magnitude parameter is therefore named
+        ``<sacc_tracer>_M`` and defaults to :data:`SNIA_DEFAULT_M`.
 
-        :param sacc_tracer: name of the supernova tracer in the SACC file.
+        :param sacc_tracer: SACC tracer name for the supernova measurements.
         """
         super().__init__(parameter_prefix=sacc_tracer)
 

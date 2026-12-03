@@ -13,7 +13,7 @@ from firecrown.updatable import register_new_updatable_parameter
 
 
 class StudentT(GaussFamily):
-    r"""A T-distribution for the log-likelihood.
+    r"""A Student's t likelihood based on chi-squared.
 
     This distribution is appropriate when the covariance has been obtained
     from a finite number of simulations. See Sellentin & Heavens
@@ -37,7 +37,7 @@ class StudentT(GaussFamily):
         )
 
     def compute_loglike(self, tools: ModelingTools) -> float:
-        """Compute the log-likelihood.
+        """Evaluate the chi-squared term without the distribution's normalization.
 
         :param tools: The modeling tools used to compute the likelihood.
         :returns: The log-likelihood.
@@ -46,9 +46,7 @@ class StudentT(GaussFamily):
         return -0.5 * self.nu * np.log(1.0 + chi2 / (self.nu - 1.0))
 
     def make_realization_vector(self) -> npt.NDArray[np.float64]:
-        """Create a new realization of the model.
-
-        Realizations are not available for the Student-t likelihood.
+        """Random draws from the Student's t likelihood are not supported.
 
         :raises NotImplementedError: always.
         """

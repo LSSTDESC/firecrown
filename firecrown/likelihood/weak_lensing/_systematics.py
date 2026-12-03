@@ -32,7 +32,7 @@ class WeakLensingSystematic(SourceGalaxySystematic[WeakLensingArgs]):
 
 
 class PhotoZShiftandStretch(SourceGalaxyPhotoZShiftandStretch[WeakLensingArgs]):
-    """Photo-z shift systematic."""
+    """Model photometric-redshift errors with a shift and stretch."""
 
 
 class PhotoZShift(SourceGalaxyPhotoZShift[WeakLensingArgs]):
@@ -40,16 +40,16 @@ class PhotoZShift(SourceGalaxyPhotoZShift[WeakLensingArgs]):
 
 
 class SelectField(SourceGalaxySelectField[WeakLensingArgs]):
-    """Systematic to select 3D field."""
+    """Select the 3D field used to predict shear correlations."""
 
 
 MULTIPLICATIVE_SHEAR_BIAS_DEFAULT_BIAS = 1.0
 
 
 class MultiplicativeShearBias(WeakLensingSystematic):
-    """Multiplicative shear bias systematic.
+    """Model a shear calibration bias with a multiplicative parameter.
 
-    This systematic adjusts the `scale_` of a source by `(1 + m)`.
+    This prescription multiplies the Source's scale by `(1 + m)`.
 
     The following parameters are special Updatable parameters, which means that
     they can be updated by the sampler, sacc_tracer is going to be used as a

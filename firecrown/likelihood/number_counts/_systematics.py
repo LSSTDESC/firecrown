@@ -47,11 +47,11 @@ class PhotoZShift(SourceGalaxyPhotoZShift[NumberCountsArgs]):
 
 
 class PhotoZShiftandStretch(SourceGalaxyPhotoZShiftandStretch[NumberCountsArgs]):
-    """Photo-z shift systematic."""
+    """Model photometric-redshift errors with a shift and stretch."""
 
 
 class SelectField(SourceGalaxySelectField[NumberCountsArgs]):
-    """Systematic to select 3D field."""
+    """Select the 3D field used to predict galaxy number-count correlations."""
 
 
 LINEAR_BIAS_DEFAULT_ALPHAZ = 0.0

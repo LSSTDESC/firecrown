@@ -44,10 +44,11 @@ from firecrown.updatable import (
 
 
 class Likelihood(Updatable):
-    """Likelihood is an abstract class.
+    """Abstract base class for evaluating a likelihood.
 
-    Concrete subclasses represent specific likelihood forms (e.g. gaussian with
-    constant covariance matrix, or Student's t, etc.).
+    A likelihood evaluates the probability mass or density of fixed observed data
+    as a function of the model parameters. Concrete subclasses choose the
+    likelihood form and the inputs needed to evaluate it.
 
     Concrete subclasses must have an implementation of both :meth:`read` and
     :meth:`compute_loglike`. Note that abstract subclasses of Likelihood might implement
@@ -69,18 +70,15 @@ class Likelihood(Updatable):
 
     @abstractmethod
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the covariance matrix for this likelihood from the SACC file.
+        """Read the inputs this likelihood requires from a SACC object.
 
         :param sacc_data: The SACC data object to be read
         """
 
     def make_realization_vector(self) -> npt.NDArray[np.float64]:
-        """Create a new realization of the model.
+        """Generate a realization at the current model parameters, if supported.
 
-        This new realization uses the previously computed theory vector and covariance
-        matrix.
-
-        :returns: the new realization of the theory vector
+        :returns: The generated values as a vector.
         """
         raise NotImplementedError(
             "This class does not implement make_realization_vector."
@@ -89,14 +87,11 @@ class Likelihood(Updatable):
     def make_realization(
         self, sacc_data: sacc.Sacc, add_noise: bool = True, strict: bool = True
     ) -> sacc.Sacc:
-        """Create a new realization of the model.
+        """Generate a model realization in a SACC object, if supported.
 
-        This realization uses the previously computed theory vector and covariance
-        matrix.
-
-        :param sacc_data: The SACC data object containing the covariance matrix
-        :param add_noise: If True, add noise to the realization. If False, return
-            only the theory vector.
+        :param sacc_data: The SACC object used as a template for the output.
+        :param add_noise: If True, sample noisy values. If False, use the
+            theoretical predictions without noise.
         :param strict: If True, check that the indices of the realization cover
             all the indices of the SACC data object.
 
@@ -104,10 +99,10 @@ class Likelihood(Updatable):
         """
 
     def compute_loglike_for_sampling(self, tools: ModelingTools) -> float:
-        """Compute the log-likelihood of generic CCL data, swallowing some CCL errors.
+        """Evaluate the log-likelihood at the current model parameters for sampling.
 
-         If CCL raises an error indicating an integration error, this function
-         returns -np.inf.
+        Return negative infinity on CCL errors whose message starts with
+        ``Error CCL_ERROR``. Other CCL errors are propagated.
 
         :param tools: the ModelingTools to be used in calculating the likelihood
         :returns: the log-likelihood
@@ -122,10 +117,11 @@ class Likelihood(Updatable):
 
     @abstractmethod
     def compute_loglike(self, tools: ModelingTools) -> float:
-        """Compute the log-likelihood of generic CCL data.
+        """Evaluate the log-likelihood of the fixed data at the current parameters.
 
         :param tools: the ModelingTools to be used in calculating the likelihood
-        :returns: the log-likelihood
+        :returns: The scalar log-likelihood, with normalization as defined by
+            the concrete likelihood.
         """
 
 
@@ -370,11 +366,10 @@ class StatisticUnreadError(RuntimeError):
 class Statistic(Updatable):
     """The abstract base class for Firecrown statistic components.
 
-    A statistic represents either an observable or a statistical summary derived
-    from one or more observables. It reads observed values from a SACC object as
-    part of a multi-phase initialization, exposes them in a
-    :class:`DataVector`, and, given a :class:`ModelingTools` object, computes a
-    corresponding :class:`TheoryVector`.
+    A statistic supplies the observed or supplied values for an observable or a
+    statistical summary of one or more observables in a :class:`DataVector`.
+    Given a :class:`ModelingTools` object, it computes the corresponding
+    :class:`TheoryVector`, with one prediction per data entry in the same order.
     """
 
     def __init__(self, parameter_prefix: None | str = None):
@@ -505,10 +500,9 @@ class GuardedStatistic(Updatable):
     def get_data_vector(self) -> DataVector:
         """Return the contained :class:`Statistic`'s data vector.
 
-        :class:`GuardedStatistic` ensures that :meth:`read` has been called.
-        first.
+        :class:`GuardedStatistic` ensures that :meth:`read` has been called first.
 
-        :returns: The most recently calculated  data vector.
+        :returns: The statistic's data vector.
         """
         if not self.statistic.ready:
             raise StatisticUnreadError(self.statistic)
@@ -597,14 +591,14 @@ class TrivialStatistic(Statistic):
 
 
 class SourceSystematic(Updatable):
-    """An abstract systematic class (e.g., shear biases, photo-z shifts, etc.).
+    """Base class for components that model effects such as shear calibration bias.
 
-    This class currently has no methods at all, because the argument types for
-    the `apply` method of different subclasses are different.
+    Subclasses define their own `apply` methods because their argument types
+    differ. Some subclasses use the same hook to configure a modeling choice.
     """
 
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Call to allow this object to read from the appropriate sacc data.
+        """Read any inputs this component needs from a SACC object.
 
         :param sacc_data: The SACC data object to be read
         """
@@ -613,8 +607,9 @@ class SourceSystematic(Updatable):
 class Source(Updatable):
     """Model component associated with one SACC tracer name.
 
-    A source describes a projected observable and creates one or more Firecrown
-    tracers for a two-point statistic.
+    A Source describes a projected observable and creates one or more Firecrown
+    ``Tracer`` objects. Unlike a Statistic, it does not supply the data vector
+    or compute the theory vector.
     """
 
     cosmo_hash: None | int
@@ -631,14 +626,14 @@ class Source(Updatable):
 
     @abstractmethod
     def read_systematics(self, sacc_data: sacc.Sacc) -> None:
-        """Abstract method to read the systematics for this source from the SACC file.
+        """Read any SACC inputs needed by this Source's systematic components.
 
         :param sacc_data: The SACC data object to be read
         """
 
     @final
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the data for this source from the SACC file.
+        """Initialize this Source and its systematic components from a SACC object.
 
         :param sacc_data: The SACC data object to be read
         """
@@ -647,7 +642,7 @@ class Source(Updatable):
 
     @abstractmethod
     def _read(self, sacc_data: sacc.Sacc) -> None:
-        """Abstract method to read the data for this source from the SACC file.
+        """Read the SACC inputs for the projected observable this Source describes.
 
         :param sacc_data: The SACC data object to be read
         """
@@ -714,7 +709,8 @@ class Tracer:
 
     Bundles a :class:`pyccl.Tracer` with a tracer component name and optional
     information about the underlying 3D field, perturbation theory, and
-    halo-model calculations.
+    halo-model calculations. The component name identifies a contribution to a
+    prediction, not a SACC tracer.
     """
 
     @staticmethod
@@ -787,7 +783,7 @@ class Tracer:
         return self.halo_profile is not None
 
 
-# Sources of galaxy distributions
+# Sources for projected galaxy observables
 
 
 @dataclass(frozen=True)
@@ -1081,11 +1077,10 @@ class PhotoZShiftandStretchFactory(BaseModel):
 class SourceGalaxySelectField(
     SourceGalaxySystematic[_SourceGalaxyArgsT], Generic[_SourceGalaxyArgsT]
 ):
-    """The source galaxy select field systematic.
+    """Select the 3D field used in an angular power spectrum prediction.
 
-    A systematic that allows specifying the 3D field that will be used
-    to select the 3D power spectrum when computing the angular power
-    spectrum.
+    This modeling choice uses the Source's systematics interface to specify
+    which 3D power spectrum to use. It does not itself model a systematic effect.
     """
 
     def __init__(self, field: str = "delta_matter"):
@@ -1102,15 +1097,14 @@ class SourceGalaxySelectField(
         """Select the 3D field in the Source argument.
 
         :param tools: The modeling tools used to update the Source argument.
-        :param tracer_arg: The original Source argument to which the systematic
-            is applied.
-        :returns: A new Source argument with the systematic applied.
+        :param tracer_arg: The original Source argument.
+        :returns: A new Source argument with the selected field.
         """
         return replace(tracer_arg, field=self.field)
 
 
 class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):
-    """Source class for galaxy based sources."""
+    """Base Source class for projected observables from galaxy samples."""
 
     tracer_args: _SourceGalaxyArgsT
 
@@ -1135,7 +1129,7 @@ class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):
         ] = UpdatableCollection(systematics)
 
     def read_systematics(self, sacc_data: sacc.Sacc) -> None:
-        """Read the systematics for this source from the SACC file.
+        """Let each configured systematic component read any SACC inputs it needs.
 
         :param sacc_data: The SACC data object to be read
         """
@@ -1143,10 +1137,10 @@ class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):
             systematic.read(sacc_data)
 
     def _read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the galaxy redshift distribution model from a sacc file.
+        """Read the inferred redshift distribution from the named SACC tracer.
 
         All derived classes must call this method in their own `_read` method
-        after they have read their own data and initialized their tracer_args.
+        after they have read their own inputs and initialized their tracer_args.
 
         :param sacc_data: The SACC data object to be read
         """

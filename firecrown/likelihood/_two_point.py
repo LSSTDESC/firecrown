@@ -70,16 +70,16 @@ def calculate_angular_cl(
     tracer1: Tracer,
     int_options: ClIntegrationOptions | None = None,
 ) -> npt.NDArray[np.float64]:
-    """Calculate the angular multipole moments.
+    """Calculate the angular power spectrum for two Firecrown tracers.
 
     :param ells: The angular wavenumbers at which to compute the power spectrum.
-    :param pk_name: The name of the power spectrum to return.
+    :param pk_name: The name of the 3D power spectrum to project.
     :param scale0: The scale factor for the first Firecrown tracer.
     :param scale1: The scale factor for the second Firecrown tracer.
     :param tools: The modeling tools to use.
     :param tracer0: The first Firecrown tracer.
     :param tracer1: The second Firecrown tracer.
-    :returns: The angular multipole moments.
+    :returns: The angular power spectrum evaluated at the requested multipoles.
     """
     pk = calculate_pk(pk_name, tools, tracer0, tracer1)
     cosmo_in = tools.get_ccl_cosmology()
@@ -103,9 +103,10 @@ def calculate_angular_cl(
 class TwoPoint(Statistic):
     """A two-point statistic.
 
-    A two-point statistic component represents a statistical correlation
-    between two projected observables. If the same Source is used twice, the
-    statistic is an autocorrelation.
+    A two-point statistic supplies the data vector for a correlation between
+    two projected observables. It computes the theory vector using the
+    Firecrown tracers created by its two Sources. If the same Source is used
+    twice, the statistic is an autocorrelation.
 
     This class supports various two-point statistics including shear correlation
     functions, galaxy-shear correlation functions, and galaxy clustering
@@ -368,9 +369,9 @@ class TwoPoint(Statistic):
         return UpdatableCollection(two_point_list)
 
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the data for this statistic from the SACC file.
+        """Initialize the Sources and read the measurement for this statistic.
 
-        :param sacc_data: The data in the sacc format.
+        :param sacc_data: The SACC object with the tracer inputs and measurements.
         """
         self.theory.initialize_sources(sacc_data)
 
@@ -400,10 +401,8 @@ class TwoPoint(Statistic):
                 )
         else:
             if self.theory.ell_or_theta_config is None:
-                # The SACC file has no data points, just a tracer, in this case we
-                # are building the statistic from scratch. In this case the user
-                # must have set the dictionary ell_or_theta, containing the
-                # minimum, maximum and number of bins to generate the ell values.
+                # Without a matching SACC measurement, ell_or_theta is required
+                # to generate the theta bins.
                 raise RuntimeError(
                     f"Tracers '{self.theory.sacc_tracers}' for data type "
                     f"'{self.theory.sacc_data_type}' "
@@ -477,10 +476,8 @@ class TwoPoint(Statistic):
                 ells = replacement_ells
         else:
             if self.theory.ell_or_theta_config is None:
-                # The SACC file has no data points, just a tracer, in this case we
-                # are building the statistic from scratch. In this case the user
-                # must have set the dictionary ell_or_theta, containing the
-                # minimum, maximum and number of bins to generate the ell values.
+                # Without a matching SACC measurement, ell_or_theta is required
+                # to generate the ell bins.
                 raise RuntimeError(
                     f"Tracers '{self.theory.sacc_tracers}' for data type "
                     f"'{self.theory.sacc_data_type}' "

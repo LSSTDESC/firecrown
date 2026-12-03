@@ -21,7 +21,7 @@ class CMBConvergenceArgs:
 
 
 class CMBConvergence(Source):
-    """Source class for CMB convergence lensing."""
+    """Source for CMB lensing convergence in a two-point statistic."""
 
     def __init__(
         self,
@@ -45,20 +45,17 @@ class CMBConvergence(Source):
         self.tracer_args: CMBConvergenceArgs
 
     def read_systematics(self, sacc_data: sacc.Sacc) -> None:
-        """Read the systematics for this source from the SACC file.
-
-        For CMB sources, there are no systematics to read.
-        """
+        """Do nothing because this Source has no systematic components."""
 
     def _read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the CMB tracer data from a sacc file."""
+        """Initialize projection arguments and check that the SACC tracer exists."""
         self.tracer_args = CMBConvergenceArgs(
             scale=self.scale,
             field="delta_matter",
             z_source=self.z_source,
         )
 
-        # For CMB, we just verify the tracer exists
+        # This path only checks the SACC tracer name; it does not read its metadata.
         sacc_data.get_tracer(self.sacc_tracer)
 
     def get_scale(self) -> float:
@@ -71,11 +68,11 @@ class CMBConvergence(Source):
     def create_tracers(
         self, tools: ModelingTools
     ) -> tuple[list[Tracer], CMBConvergenceArgs]:
-        """Create the CMB convergence tracer."""
+        """Create the Firecrown tracer that wraps the CCL lensing tracer."""
         ccl_cosmo = tools.get_ccl_cosmology()
         tracer_args = self.tracer_args
 
-        # Create CMB lensing tracer using z_source from tracer_args
+        # Create the CCL lensing tracer using z_source from tracer_args.
         ccl_cmb_tracer = pyccl.CMBLensingTracer(
             ccl_cosmo, z_source=tracer_args.z_source
         )
