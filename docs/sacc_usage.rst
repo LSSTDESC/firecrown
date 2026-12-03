@@ -21,11 +21,15 @@ types, the conventions described here are tailored to two-point correlations.
 
 Key Features of SACC:
 
-- **SACC tracers**: Named data-side identities that data points refer to. They may
-  contain calibration or bin metadata, such as a tomographic redshift distribution,
-  a CMB map beam, or cluster-bin coordinates.
-- **Data Points**: Individual measurement values associated with SACC tracers
-- **Metadata**: Including covariances, window functions, and measurement types
+- **SACC tracers**: Named data-side objects that data points refer to. A SACC
+  tracer may carry calibration or bin metadata, such as an inferred redshift
+  distribution, a CMB map beam, or cluster-bin coordinates. It can also carry
+  only its name.
+- **Data Points**: Individual measurement values that refer to SACC tracers by name
+- **SACC structural metadata**: Descriptors such as tracer names, data types,
+  coordinates, and indices
+- **SACC covariance**: The covariance matrix associated with the measurement entries
+- **Window functions**: Weights that describe how predictions contribute to bandpowers
 - **Data Types**: Standardized strings that identify what kind of measurement is stored
   (e.g., ``galaxy_shear_xi_plus``)
 
@@ -54,12 +58,12 @@ Convention Rules
 The fundamental rule is:
 
     **The order of measurement types in a SACC data type string must match the order of
-    the tracers.**
+    the SACC tracer names in the data point.**
 
 Example 1: Single Measurement Type (Same Type for Both Tracers)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-When the two tracers have the **same measurement type**, the measurement type name
+When the measurement uses the **same measurement type** for both SACC tracers, the type name
 appears only **once** in the data type string:
 
 Consider the data type ``galaxy_shear_xi_plus`` measured for tracers ``bin_0`` and
@@ -69,11 +73,10 @@ Consider the data type ``galaxy_shear_xi_plus`` measured for tracers ``bin_0`` a
 
     Data Type:   galaxy_shear_xi_plus
     Tracers:     (bin_0, bin_1)
-    Meaning:     Both bin_0 and bin_1 are galaxy shear measurements
-    
-Notice that "shear" appears only once in the data type string, even though both tracers
-are shear measurements. This is the naming convention for measurements between two tracers
-of the same type. Other examples include:
+    Meaning:     This measurement uses galaxy shear for both bin_0 and bin_1
+
+Notice that "shear" appears only once in the data type string, even though the
+measurement uses shear from both bins. Other examples include:
 
 - ``galaxy_density_xi`` - density auto-correlation
 - ``galaxy_shear_cl_ee`` - shear-shear correlation in harmonic space
@@ -84,8 +87,8 @@ type, since both tracers have the same type.
 **Important**: The tracer names (``bin_0``, ``bin_1``) are **not** used to determine
 measurement types. The measurement type is determined entirely from the data type string
 and validated against the tracers involved. You could name tracers anything
-(e.g., ``alpha``, ``beta``) and the convention would still apply, both would still be
-shear measurements.
+(e.g., ``alpha``, ``beta``) and the convention would still apply: the measurement
+would still use shear for both SACC tracers.
 
 Example 2: Two Different Measurement Types
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -201,8 +204,8 @@ counts) in the same SACC tracer is not allowed by default.
 
 **Swap Detection and Auto-Correction (Deprecated)**: When Firecrown processes a SACC file,
 it may detect that a SACC tracer was assigned to the wrong measurement set. If
-SACC tracers are reversed (e.g., a source-galaxy tracer name appears in a lens-sample
-position) in a measurement, Firecrown will:
+SACC tracer names are reversed (e.g., the name for a source-galaxy sample appears
+in a lens-sample position) in a measurement, Firecrown will:
 
 1. Test if swapping the SACC tracer names would fix the issue
 2. If a swap corrects the assignment, emit a ``DeprecationWarning`` and perform the swap
@@ -217,11 +220,13 @@ in a future release. When strict enforcement is enabled:
   measurement types in the data type string
 
 **Single-Type Measurements**: When both tracers belong to the same measurement set and have
-compatible types (e.g., both are sources or both are lenses), there is typically no ambiguity.
+compatible types (e.g., both are associated with source-galaxy samples or both
+with lens samples), there is typically no ambiguity.
 
 **Two-Type Measurements**: When the two tracers belong to different measurement sets or have
-incompatible types (e.g., source paired with lens), the order of tracers must match the order
-of measurement types in the data type string, as explained in the convention examples above.
+incompatible types (e.g., shear paired with counts), the order of SACC tracer
+names must match the order of measurement types in the data type string, as
+explained in the convention examples above.
 
 Handling Mixed-Type Measurements
 ---------------------------------
@@ -238,13 +243,13 @@ as they belong to the same measurement set. For example:
 - A SACC tracer for a lens sample can have ``COUNTS`` (the only type in
   ``GALAXY_LENS_TYPES``)
 
-However, mixing types from **different sets** in the same tracer (e.g., shear and counts) is
-not permitted by default.
+However, associating the same SACC tracer with types from **different sets**
+(e.g., shear and counts) is not permitted by default.
 
 **Use Cases for Mixed-Type Measurements**: In specialized analyses, you might intentionally
-want to allow a single tracer to contain measurements from different sets, though this is
-unusual. For example, a tracer might contain both galaxy shear and galaxy count measurements
-in a joint analysis.
+want to allow measurements from different sets to refer to the same SACC tracer,
+though this is unusual. For example, both galaxy shear and galaxy count
+measurements might refer to one SACC tracer in a joint analysis.
 
 Using ``allow_mixed_types`` Parameter
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -281,8 +286,9 @@ Common Issues
 The most common SACC convention violation occurs when tracers are misaligned with
 measurement types due to reversed tracer order:
 
-**Scenario**: You have a CMB convergence tracer (``cmb_bin_0``) and a galaxy counts
-tracer (``lens_bin_0``), but they are reversed in one of your data type strings.
+**Scenario**: You have a SACC tracer for CMB lensing convergence (``cmb_bin_0``)
+and one for galaxy counts (``lens_bin_0``), but their names appear in the wrong
+order for the data type string of one of your measurements.
 
 .. code-block:: text
 
@@ -291,8 +297,8 @@ tracer (``lens_bin_0``), but they are reversed in one of your data type strings.
 
 The data type string ``cmbGalaxy_convergenceDensity_cl`` specifies that the measurement
 is CMB convergence paired with galaxy counts, and the canonical ordering requires CMB to
-come first (CMB < Galaxies). In the incorrect case, the tracers are reversed: the first 
-tracer is galaxy counts, but the data type string claims it should be CMB convergence.
+come first (CMB < Galaxies). In the incorrect case, the first name refers to the
+SACC tracer for galaxy counts, but the data type string puts CMB convergence first.
 
 **Detection and Auto-Correction (Deprecated)**: Firecrown can detect this error when other
 measurements involving these tracers provide evidence of the correct ordering. For example,
