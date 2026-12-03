@@ -14,18 +14,18 @@ For an overview of the factory system, see [Two-Point Factory Basics](two_point_
 
 ## Working with `SACC` Objects
 
-A `SACC` object provides all components needed for a statistical analysis in Firecrown:
+A `SACC` object provides the data-side inputs for a statistical analysis in Firecrown:
 
-- **Metadata**: Layout, data types, binning, and SACC tracer names.
-- **Calibration data**: Redshift distributions $\mathrm{d}n/\mathrm{d}z$ for each bin.
-- **Data**: Measurements (e.g., power spectra).
-- **Covariance**: Uncertainties and correlations.
+- **SACC structural metadata**: Layout, data types, bin combinations, coordinates, indices, and SACC tracer names.
+- **SACC calibration**: Inferred redshift distributions $\mathrm{d}n/\mathrm{d}z$ attached to SACC tracers for galaxy bins.
+- **SACC measurements**: Extracted measured values (e.g., angular power spectra) with their structural metadata and covariance indices.
+- **SACC covariance**: The covariance matrix for the measurement entries.
 
 Firecrown supports two workflows: the **recommended full extraction approach**, and a **legacy indices-only approach**, now deprecated.
 
 ### Recommended: Full Metadata + Data Extraction
 
-In the current interface, Firecrown extracts everything from a `SACC` object — layout, calibration, and measurements. These are passed directly to constructors that build ready-to-use likelihoods.
+In the current interface, Firecrown extracts measurements with their layouts, including the relevant tracer calibration. These measurements are used to construct ready-state `TwoPoint` statistics, which are combined with the SACC covariance to construct a ready-state likelihood.
 
 ```{python}
 from firecrown.data_functions import (
@@ -91,7 +91,7 @@ from firecrown.likelihood.factories import load_sacc_data
 
 # Load the SACC file
 sacc_data = load_sacc_data("../tests/sacc_data.hdf5")
-# Extract all metadata indices
+# Extract structural metadata for the legacy workflow
 all_meta = extract_all_real_metadata_indices(sacc_data)
 ```
 
@@ -122,7 +122,7 @@ tp_factory = base_model_from_yaml(TwoPointFactory, two_point_yaml)
 two_point_list = TwoPoint.from_metadata_index(all_meta, tp_factory)
 ```
 
-At this stage, the [[likelihood|TwoPoint]] objects contain only structural metadata (e.g., tracer combinations, data types). They are not yet in the **ready** state, as no metadata or measurement data has been attached. To complete the construction, you must call the [[likelihood|Statistic.read]] method on each object. Alternatively, if the [[likelihood|TwoPoint]] objects are part of a [[likelihood|Likelihood]] instance, calling its [[likelihood|Likelihood.read]] method will internally propagate to each contained statistic:
+At this stage, the [[likelihood|TwoPoint]] objects have been configured using structural metadata (e.g., SACC tracer-name pairs and data types). They are not yet in the **ready** state because the full layouts, calibration, and measured values have not been loaded. To complete the construction, you must call the [[likelihood|Statistic.read]] method on each object. Alternatively, if the [[likelihood|TwoPoint]] objects are part of a [[likelihood|Likelihood]] instance, calling its [[likelihood|Likelihood.read]] method will internally propagate to each contained statistic:
 
 ```{python}
 likelihood = ConstGaussian(two_point_list)
@@ -156,5 +156,5 @@ To compute predictions and evaluate likelihoods:
 
 - **[Bin Pair Selectors](two_point_bin_selectors.qmd)**: Learn how to filter which bin pair combinations are extracted (optional)
 - **[Factory Basics](two_point_factory_basics.qmd)**: Detailed examples of setting up parameters, computing theory vectors, and evaluating likelihoods
-- **[Scale Cuts](two_point_scale_cuts.qmd)**: Apply physical scale cuts to your data
+- **[Scale Cuts](two_point_scale_cuts.qmd)**: Select data by multipole or angular separation
 - **[Integration Methods](two_point_integration.qmd)**: Control computation accuracy and speed

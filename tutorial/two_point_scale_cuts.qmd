@@ -8,15 +8,15 @@ format: html
 
 ## Purpose of this Document
 
-This tutorial demonstrates how to apply physical scale cuts to two-point statistics using **[[data_functions|TwoPointBinFilterCollection]]**. Scale cuts are essential for limiting analyses to scales where theoretical models are accurate.
+This tutorial demonstrates how to apply scale cuts to two-point statistics using **[[data_functions|TwoPointBinFilterCollection]]**. Scale cuts limit analyses to the ranges where theoretical models are accurate.
 
 For background on the factory system, see [Two-Point Factory Basics](two_point_factory_basics.qmd). For loading SACC data, see [Loading SACC Data](two_point_sacc_data.qmd). For information on defining systematics factories, see [Two-Point Factories Basics](two_point_factory_basics.qmd).
 
 ## Filtering Data: Scale Cuts
 
-Real analyses use only a subset of the measured two-point statistics, where the utilized data is typically limited by the accuracy of the models used to fit the data. It is useful to define the physical scales (corresponding to the data) that should be analyzed in a given likelihood evaluation of two-point statistics. Firecrown implements this feature through its factories, notably by defining a [[data_functions|TwoPointBinFilterCollection]] object.
+Scale cuts select measurements using inclusive bounds on the statistic's native coordinate: multipole $\ell$ in harmonic space or angular separation $\theta$ in real space. For windowed bandpowers, the selection can also depend on the window support. Firecrown implements this feature through its factories, notably by defining a [[data_functions|TwoPointBinFilterCollection]] object.
 
-This object is a collection of [[data_functions|TwoPointBinFilter]] objects, which define the valid data analysis range for a given pair of SACC tracer names. For instance, we can define the filtered range of galaxy clustering auto-correlations as follows:
+This object is a collection of [[data_functions|TwoPointBinFilter]] objects, which specify a coordinate range for a pair of SACC tracer names and measurement types. For instance, we can define the filtered range of galaxy clustering auto-correlations as follows:
 
 ```{python}
 from firecrown.data_functions import TwoPointBinFilterCollection, TwoPointBinFilter
@@ -65,7 +65,7 @@ One may alternatively define the SACC tracer-name and measurement specifications
 
 ## Using TwoPointExperiment
 
-A [[likelihood.factories|TwoPointExperiment]] object keeps track of the relevant `Factory` instances to generate the two-point configurations of the analysis (either in configuration or harmonic space) and the scale-cut/data filtering choices to evaluate a defined likelihood. The interpretation of the filtered lower and upper limits of the data depend on the definition of the [[likelihood.factories|TwoPointExperiment]] factories in either configuration or harmonic space.
+A [[likelihood.factories|TwoPointExperiment]] object keeps track of the relevant `Factory` instances and the scale cuts used to select data for likelihood evaluation. The lower and upper limits are interpreted using the coordinate for the space specified by the [[likelihood.factories|TwoPointExperiment]] factories: $\theta$ for real space or $\ell$ for harmonic space.
 
 With this formalism, we can evaluate the likelihood exactly as in the [Loading SACC Data](two_point_sacc_data.qmd) tutorial by defining filters to be very wide. Alternatively, by setting a restrictively small filtered range, we can remove data from the analysis. In the example below, we filter out all galaxy clustering data by using an extremely narrow range.
 

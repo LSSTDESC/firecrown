@@ -18,16 +18,16 @@ If you're working with existing data or simulations in SACC format:
 
 1. **[Loading SACC Data](two_point_sacc_data.qmd)** — Extract metadata and measurements
 2. **[Factory Basics](two_point_factory_basics.qmd)** — Construct TwoPoint objects with modeling choices
-3. **[Scale Cuts](two_point_scale_cuts.qmd)** *(optional)* — Restrict to valid physical ranges
+3. **[Scale Cuts](two_point_scale_cuts.qmd)** *(optional)* — Select by multipole or angular separation
 4. **[Integration Methods](two_point_integration.qmd)** *(optional)* — Tune computation accuracy/speed
 
 ## I'm Generating Data from Scratch
 
 If you're creating forecasts or simulated analyses:
 
-1. **[Two-Point Generators](two_point_generators.qmd)** — Create metadata and data programmatically
+1. **[Two-Point Generators](two_point_generators.qmd)** — Generate measurement layouts programmatically
 2. **[Factory Basics](two_point_factory_basics.qmd)** — Construct TwoPoint objects with modeling choices
-3. **[Scale Cuts](two_point_scale_cuts.qmd)** *(optional)* — Restrict to valid physical ranges
+3. **[Scale Cuts](two_point_scale_cuts.qmd)** *(optional)* — Select by multipole or angular separation
 4. **[Integration Methods](two_point_integration.qmd)** *(optional)* — Tune computation accuracy/speed
 
 ## I'm New to Firecrown
@@ -65,13 +65,12 @@ graph TD
 
 ### From Generators ([Tutorial](two_point_generators.qmd))
 
-Create metadata and data programmatically for forecasts or simulations:
+Generate measurement layouts for predictions in forecasts or simulations:
 
 - Generate LSST-SRD compliant redshift distributions
 - Define measurement types (galaxy counts, weak lensing, etc.)
-- Configure systematics models upfront
 - **Optional:** Apply [[metadata_types|BinPairSelector]] to include only specific bin pair combinations
-- **Output:** Metadata layouts (TwoPointHarmonic/TwoPointReal) with optional data
+- **Output:** Metadata layouts (TwoPointHarmonic/TwoPointReal); measured or synthetic values are supplied separately if needed
 
 **When to use:** Creating forecasts, Fisher forecasts, synthetic analyses, or testing new models.
 
@@ -106,20 +105,20 @@ The [[likelihood|TwoPointFactory]] builds [[likelihood|TwoPoint]] objects by:
 2. Delegating to appropriate source factories:
    - [[metadata_types|Galaxies.COUNTS]] → [[likelihood.number_counts|NumberCountsFactory]]
    - [[metadata_types|Galaxies.SHEAR_E]] / [[metadata_types|Galaxies.SHEAR_T]] / ... → [[likelihood.weak_lensing|WeakLensingFactory]]
-3. Applying modeling choices to the `Source` objects (systematics and scales)
+3. Configuring the `Source` objects with modeling choices, including prescriptions for systematic effects
 
 Each TwoPoint object can be constructed from:
 
-- **Layout only** (metadata) → Theory predictions for forecasts
-- **Measurement** (metadata + data) → Theory + data for likelihood evaluation
+- **Layout only** (metadata) → Theory vector for the specified layout
+- **Measurement** (layout + values + covariance indices) → Data vector and corresponding theory vector for use in a likelihood with the covariance
 
 **Key feature:** Multiple instances of the same source factory can be tied to different [[metadata_types|TypeSource]] values, enabling distinct modeling choices for subpopulations (e.g., red vs. blue galaxies).
 
 ## Step 3: Apply Scale Cuts *(Optional)* ([Tutorial](two_point_scale_cuts.qmd))
 
-Restrict analysis to physically valid ranges where your models are accurate:
+Select measurements in coordinate ranges where your models are accurate:
 
-- Define valid scale ranges per SACC tracer-name combination
+- Define inclusive ranges in $\ell$ (harmonic space) or $\theta$ (real space) per SACC tracer-name pair and measurement combination
 - Use [[data_functions|TwoPointBinFilterCollection]] for flexible filtering
 # Tutorial Reference {#sec-tutorial-reference}
 
@@ -127,10 +126,10 @@ Restrict analysis to physically valid ranges where your models are accurate:
 |----------|---------|----------|
 | [Framework](two_point_framework.qmd) | Conceptual foundations | Learning Firecrown concepts |
 | [Bin Selectors](two_point_bin_selectors.qmd) | Filter bin pair combinations | Selecting specific correlations |
-| [Generators](two_point_generators.qmd) | Create data from scratch | Forecasts, simulations, testing |
+| [Generators](two_point_generators.qmd) | Generate measurement layouts | Forecasts, simulations, testing |
 | [Loading SACC](two_point_sacc_data.qmd) | Extract from SACC files | Real data, existing simulations |
 | [Factory Basics](two_point_factory_basics.qmd) | Construct TwoPoint objects | **All analyses** (required) |
-| [Scale Cuts](two_point_scale_cuts.qmd) | Filter by physical scales | Limited model validity |
+| [Scale Cuts](two_point_scale_cuts.qmd) | Filter by multipole or angular separation | Limited model validity |
 | [Integration](two_point_integration.qmd) | Tune computation methods | Accuracy/speed optimization |
 
 **When to tune:** High-precision requirements, large-scale analyses, or computational optimization.
@@ -140,8 +139,8 @@ Restrict analysis to physically valid ranges where your models are accurate:
 | Tutorial | Purpose | Use When |
 |----------|---------|----------|
 | [Framework](two_point_framework.qmd) | Conceptual foundations | Learning Firecrown concepts |
-| [Generators](two_point_generators.qmd) | Create data from scratch | Forecasts, simulations, testing |
+| [Generators](two_point_generators.qmd) | Generate measurement layouts | Forecasts, simulations, testing |
 | [Loading SACC](two_point_sacc_data.qmd) | Extract from SACC files | Real data, existing simulations |
 | [Factory Basics](two_point_factory_basics.qmd) | Construct TwoPoint objects | **All analyses** (required) |
-| [Scale Cuts](two_point_scale_cuts.qmd) | Filter by physical scales | Limited model validity |
+| [Scale Cuts](two_point_scale_cuts.qmd) | Filter by multipole or angular separation | Limited model validity |
 | [Integration](two_point_integration.qmd) | Tune computation methods | Accuracy/speed optimization |

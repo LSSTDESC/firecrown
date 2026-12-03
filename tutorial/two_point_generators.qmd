@@ -81,8 +81,8 @@ Markdown(df.to_markdown())
 
 You now have metadata for all LSST Year 1 two-point statistics. The key outputs are:
 
-- **`all_y1_bins`**: Redshift distributions for all lens and source bins
-- **`all_two_point_xy`**: All possible SACC tracer-name pair combinations
+- **`all_y1_bins`**: Tomographic bin descriptors for all lens and source-galaxy samples
+- **`all_two_point_xy`**: Bin pairs with their selected measurement types
 - **`all_two_point_cells`**: Complete harmonic-space metadata (layouts)
 
 These metadata objects contain no observational data—they describe the structure of measurements you want to analyze.
@@ -93,5 +93,5 @@ To construct **[[likelihood|TwoPoint]]** objects from this metadata and compute 
 
 - **[Bin Pair Selectors](two_point_bin_selectors.qmd)**: Learn how to filter which bin pair combinations are included (optional)
 - **[Factory Basics](two_point_factory_basics.qmd)**: Learn how to use [[likelihood|TwoPointFactory]] to build TwoPoint objects, define systematics, and compute theory vectors
-- **[Scale Cuts](two_point_scale_cuts.qmd)**: Apply physical scale cuts to restrict analysis ranges
+- **[Scale Cuts](two_point_scale_cuts.qmd)**: Select measurements by multipole or angular separation
 - **[Integration Methods](two_point_integration.qmd)**: Control computation accuracy and speed

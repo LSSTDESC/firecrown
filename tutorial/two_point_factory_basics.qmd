@@ -8,25 +8,25 @@ format: html
 
 ## Purpose of this Document
 
-This tutorial explains how to use the **[[likelihood|TwoPointFactory]]** to construct **[[likelihood|TwoPoint]]** objects from metadata and optional data. This is the core mechanism for building likelihood objects, regardless of whether your metadata came from generators or SACC files.
+This tutorial explains how to use the **[[likelihood|TwoPointFactory]]** to construct **[[likelihood|TwoPoint]]** statistics from metadata and optional data, whether your metadata came from generators or SACC files.
 
 For conceptual background, see [Two-Point Framework](two_point_framework.qmd).
 
 ## The Role of TwoPointFactory
 
-The **[[likelihood|TwoPointFactory]]** automates the construction of **[[likelihood|TwoPoint]]** likelihood objects. It:
+The **[[likelihood|TwoPointFactory]]** automates the construction of **[[likelihood|TwoPoint]]** statistics. It:
 
 1. **Inspects metadata** to determine what types of measurements are involved
 2. **Delegates to source factories** (e.g., [[likelihood.weak_lensing|WeakLensingFactory]], [[likelihood.number_counts|NumberCountsFactory]], and [[likelihood|CMBConvergenceFactory]]) based on measurement types
-3. **Applies modeling choices** including systematics and nuisance parameters
-4. **Produces ready-to-use TwoPoint objects** that can compute theory predictions or evaluate likelihoods
+3. **Applies modeling choices**, including prescriptions for representing systematic effects
+4. **Produces TwoPoint objects** that can compute theory vectors and, when supplied with measurement data, provide data vectors to a likelihood
 
 ### Input: Metadata ± Data
 
 The factory accepts either:
 
 - **Layout only** ([[metadata_types|TwoPointHarmonic]] or [[metadata_types|TwoPointReal]]) → produces theory-only TwoPoint objects
-- **Measurement** ([[data_types|TwoPointMeasurement]]) → produces TwoPoint objects with both data and theory
+- **Measurement** ([[data_types|TwoPointMeasurement]]) → produces TwoPoint objects that supply a data vector and can compute the corresponding theory vector
 
 The metadata can come from two sources:
 
@@ -38,10 +38,10 @@ Regardless of source, the factory treats the metadata identically.
 ### Output: TwoPoint Objects
 
 Each produced [[likelihood|TwoPoint]] object:
-- Contains all modeling assumptions (systematics, bias models, etc.)
+- Uses the configured modeling choices, including models of systematic effects
 - Can compute theoretical predictions via `compute_theory_vector()`
 - If created from measurement data, can contribute to likelihood evaluation
-- Is a subclass of [[likelihood|Statistic]] and can be combined into a [[likelihood|Likelihood]]
+- Is a subclass of [[likelihood|Statistic]] and can be used as a component of a [[likelihood|Likelihood]]
 
 ## Source Factory Mapping
 
@@ -58,7 +58,7 @@ For analyses containing CMB lensing convergence measurements, include a `cmb_fac
 The factory can hold multiple instances of the same source factory type, each associated with a different [[metadata_types|TypeSource]]. This enables distinct modeling choices for subpopulations:
 
 ```python
-# Example: Different systematics for red vs. blue galaxies
+# Example: Different modeling choices for red vs. blue galaxies
 factory = TwoPointFactory(
     correlation_space=TwoPointCorrelationSpace.HARMONIC,
     number_counts_factories=[
@@ -75,7 +75,7 @@ By default, both bins and factories use [[metadata_types|TypeSource.DEFAULT]], s
 Before using the factory, it's helpful to understand Firecrown's four-layer metadata hierarchy:
 
 1. **Bin Descriptors** (e.g., [[metadata_types|InferredGalaxyZDist]])
-   - Properties of individual observables (redshift distributions and measurement types)
+   - Bin names, redshift grids, inferred redshift distributions, and available measurement types
    - Shared across components for consistency
 
 2. **Bin Pairs** ([[metadata_types|TwoPointXY]])
@@ -87,7 +87,7 @@ Before using the factory, it's helpful to understand Firecrown's four-layer meta
    - Metadata only — no observational data
 
 4. **Measurement Containers** ([[data_types|TwoPointMeasurement]])
-   - Combines layout with observed/simulated data
+   - Combines the layout, observed or supplied values, and covariance indices
 
 See [Two-Point Framework](two_point_framework.qmd) for detailed explanation.
 
