@@ -1,8 +1,7 @@
 """CMB lensing cross-correlation analysis example generator.
 
-Generates synthetic weak lensing cosmic shear data cross-correlated with a
-CMB lensing convergence map, with realistic noise and covariance for testing
-and demonstration purposes.
+Generates synthetic power spectra for cosmic shear and CMB lensing convergence
+from model predictions with Gaussian noise and a diagonal covariance.
 """
 
 from dataclasses import dataclass
@@ -31,9 +30,8 @@ BUILD_LIKELIHOOD_FACTORY = "firecrown.likelihood.factories.build_two_point_likel
 class ExampleCMBCross(AnalysisBuilder):
     """CMB lensing cross-correlation analysis example with synthetic data.
 
-    Generates synthetic weak lensing data for configurable tomographic bins
-    together with a single CMB lensing convergence CCL tracer, including the
-    galaxy-galaxy and CMB-galaxy cross-correlation power spectra.
+    Generates synthetic shear auto- and cross-power spectra for configurable
+    source-galaxy bins, plus their cross-spectra with CMB lensing convergence.
     """
 
     description: ClassVar[str] = (
@@ -163,7 +161,7 @@ class ExampleCMBCross(AnalysisBuilder):
         cosmo: pyccl.Cosmology,
         z_range: np.ndarray,
     ) -> tuple[sacc.Sacc, list[pyccl.WeakLensingTracer], pyccl.CMBLensingTracer]:
-        """Tracer generation phase."""
+        """Create SACC tracers and CCL tracers for shear and CMB convergence."""
         task2 = progress.add_task("Creating tomographic and CMB tracers...", total=None)
         np.random.seed(self.seed)
         sacc_data = sacc.Sacc()
@@ -228,8 +226,8 @@ class ExampleCMBCross(AnalysisBuilder):
     def generate_sacc(self, output_path: Path) -> Path:
         """Generate synthetic CMB cross-correlation data in SACC format.
 
-        Creates a SACC file with galaxy tomographic bins, a CMB lensing
-        convergence tracer, their power spectra, and covariance.
+        Writes SACC tracers for the source-galaxy bins and CMB lensing convergence,
+        along with synthetic power spectra and their covariance.
 
         :param output_path: Output directory
         :returns: Path to generated SACC file
@@ -253,7 +251,7 @@ class ExampleCMBCross(AnalysisBuilder):
                 progress, summary, output_path
             )
 
-            # Phase 2: Tracers
+            # Phase 2: SACC and CCL tracers
             sacc_data, galaxy_tracers, cmb_tracer = self._tracer_phase(
                 progress, summary, cosmo, z_range
             )
@@ -325,7 +323,7 @@ class ExampleCMBCross(AnalysisBuilder):
         table.add_row("Multipoles", f"{ell_range.min():.0f} - {ell_range.max():.0f}")
 
     def _show_tracer_config(self, bin_centers: np.ndarray, table: Table) -> None:
-        """Display tracer configuration."""
+        """Display the source-galaxy bin and CMB lensing configuration."""
         table.add_row("Number of galaxy bins", f"{self.n_bins}")
         table.add_row("Redshift width", f"{self.sigma_z:.2f}")
         table.add_row("Random seed", f"{self.seed}")
@@ -355,10 +353,10 @@ class ExampleCMBCross(AnalysisBuilder):
     def _create_galaxy_tracers(
         self, sacc_data: sacc.Sacc, cosmo: pyccl.Cosmology, z_range: np.ndarray
     ) -> tuple[np.ndarray, list[pyccl.WeakLensingTracer]]:
-        """Create tomographic bins, SACC tracers, and CCL tracers.
+        """Create a SACC tracer and a CCL weak-lensing tracer for each bin.
 
-        :param sacc_data: SACC data object to populate with tracer metadata
-        :param cosmo: CCL cosmology object for CCL-tracer calculations
+        :param sacc_data: SACC data object to populate with SACC tracers
+        :param cosmo: CCL cosmology for the weak-lensing projections
         :param z_range: Redshift sampling array
         :returns: Bin centers and CCL WeakLensingTracer objects
         """
@@ -407,13 +405,13 @@ class ExampleCMBCross(AnalysisBuilder):
         cmb_tracer: pyccl.CMBLensingTracer,
         ell_range: np.ndarray,
     ) -> list[np.ndarray]:
-        """Generate galaxy and CMB-galaxy power spectra with realistic noise.
+        """Generate synthetic shear and CMB convergence power spectra.
 
-        Computes theoretical C_ell for all galaxy auto/cross-correlations,
-        all CMB-galaxy cross-correlations, and (optionally) the CMB
-        auto-correlation, adds Gaussian noise, and stores in SACC format.
+        Compute theoretical C_ell for all shear bin pairs, all convergence-shear
+        pairs, and optionally the convergence auto-spectrum. Add independent
+        Gaussian noise scaled by the predictions and store the noisy values in SACC.
 
-        :param sacc_data: SACC data object to populate with measurements
+        :param sacc_data: SACC data object to populate with synthetic observations
         :param cosmo: CCL cosmology for theoretical predictions
         :param galaxy_tracers: CCL tracers for the galaxy tomographic bins
         :param cmb_tracer: CMB lensing convergence CCL tracer
@@ -470,12 +468,12 @@ class ExampleCMBCross(AnalysisBuilder):
         sacc_data.add_covariance(covariance)
 
     def generate_factory(self, output_path: Path, _sacc: Path) -> str:
-        """Generate a YAML likelihood configuration for the two-point factory.
+        """Write the YAML configuration and identify the likelihood factory.
 
-        The configuration drives Firecrown's ``TwoPointFactory`` system,
-        which discovers sources and statistics automatically from the SACC
-        file's tracers and data, dispatching each tracer to the appropriate
-        ``WeakLensingFactory`` or ``CMBConvergenceFactory``.
+        The likelihood factory uses ``TwoPointFactory`` to build statistics from
+        the SACC measurements. ``WeakLensingFactory`` and
+        ``CMBConvergenceFactory`` build the corresponding Sources from projected
+        field metadata extracted from the SACC tracers.
 
         :param output_path: Output directory
         :param _sacc: SACC file path

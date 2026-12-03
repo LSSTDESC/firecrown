@@ -50,7 +50,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_file = os.path.expandvars(params.get_string("sacc_file"))
     sacc_data = load_sacc_data(sacc_file)
 
-    # Create systematic to select modified power spectrum
+    # Choose the baryon-modified matter power spectrum for the shear prediction.
     baryon_systematic = wl.SelectField(field="delta_matter_baryons")
 
     # Create weak lensing source with photo-z shift and baryon field

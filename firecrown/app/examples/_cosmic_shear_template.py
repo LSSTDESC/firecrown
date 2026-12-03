@@ -2,8 +2,9 @@
 
 This module defines a generalized likelihood factory function for cosmic shear
 analysis with configurable number of tomographic bins. It demonstrates how to:
-- Set up weak lensing sources with photo-z systematics
-- Create all auto and cross-correlation power spectra
+
+- Set up a weak-lensing ``Source`` for each bin with a photo-z bias model
+- Create two-point statistics for all auto- and cross-power spectra
 - Build a complete Gaussian likelihood from SACC data
 
 This template can be customized for different survey configurations,
@@ -23,17 +24,19 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     """Build a cosmic shear likelihood with configurable tomographic bins.
 
     Creates a Gaussian likelihood for cosmic shear analysis with:
-    - Configurable number of weak lensing source populations (tomographic bins)
-    - Photo-z shift systematics for each bin
-    - All auto and cross-correlation power spectra combinations
+
+    - A configurable number of source-galaxy tomographic bins
+    - A redshift-distribution shift to model photo-z bias in each bin
+    - A ``TwoPoint`` statistic for each auto- and cross-power spectrum
     - SACC data file integration with validation
 
     Required parameters:
+
     - sacc_file: Path to SACC data file
     - n_bins: Number of tomographic redshift bins
 
     :param params: Named parameters containing configuration
-    :returns: Configured ConstGaussian likelihood object
+    :returns: Configured ConstGaussian likelihood and ModelingTools
     :raises ValueError: If required parameters are missing
     :raises FileNotFoundError: If SACC file does not exist
     """
@@ -44,9 +47,8 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_file = Path(params.get_string("sacc_file"))
     n_bins = params.get_int("n_bins")
 
-    # Create weak lensing sources for all tomographic bins
-    # Each source maps to a SACC tracer (trc0, trc1, ..., trc{n_bins-1})
-    # Photo-z shift systematics model redshift distribution uncertainties
+    # Associate each weak-lensing Source with a SACC tracer name
+    # (trc0, trc1, ..., trc{n_bins-1}).
     sources = [
         wl.WeakLensing(
             sacc_tracer=f"trc{i}",
@@ -73,9 +75,8 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_data = load_sacc_data(sacc_file)
 
     # Initialize likelihood with SACC data
-    # - Two-point functions extract relevant power spectra
-    # - Sources receive corresponding redshift distributions (n(z))
-    # - Covariance matrix is loaded for parameter estimation
+    # The statistics read the supplied power spectra, the Sources read the inferred
+    # redshift distributions, and the likelihood loads the covariance.
     likelihood.read(sacc_data)
 
     # Create modeling tools with CCL factory for computing non-linear power spectra

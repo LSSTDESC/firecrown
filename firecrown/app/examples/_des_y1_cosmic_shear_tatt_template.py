@@ -31,7 +31,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_file = os.path.expandvars(params.get_string("sacc_file"))
     sacc_data = load_sacc_data(sacc_file)
 
-    # Create IA systematic with redshift dependence
+    # Use the redshift-dependent TATT prescription for intrinsic alignment.
     ia_systematic = wl.TattAlignmentSystematic(include_z_dependence=True)
 
     # Create weak lensing source with photo-z shift and TATT IA
