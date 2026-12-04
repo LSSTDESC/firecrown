@@ -42,10 +42,10 @@ format:
 -   Cosmology
 -   Modeling tools
 -   Likelihoods
-    - Currently released likelihoods are all Gaussian-family
--   Statistics (for Gaussian-family likelihoods; calculate predicted means and store observations)
--   Sources (provide calculations of distributions of observable quantities related to mass distributions in the universe; for two-point statistics)
--   Systematics (alter calculations of predicted means)
+    - Built-in examples include Gauss family likelihoods
+-   Statistics (for Gauss family likelihoods; supply data vectors and compute theory vectors)
+-   `Source` components (describe projected observables for two-point statistics)
+-   Systematics (effects that change how an inferred observable relates to its idealized theoretical counterpart)
 
 ## High-level Firecrown concepts
 
@@ -53,29 +53,29 @@ format:
 -   Modeling tools (`firecrown.modeling_tools.ModelingTools`): associates a set of theoretical models for physical effects with a cosmology.
     -   Specific physical effects will get added as they are invented.
     -   Each is usable by different parts of the same likelihood; the cosmology is the most obvious example.
--   Likelihoods: calculates the probability of observing some given (presumably DESC) *data*, based on a certain set of parameters used in predictions of that data.
+-   Likelihoods: functions of the model parameters obtained by evaluating the probability mass or density of the fixed observed data under the model.
     -   Reads data from a SACC object: `read(sacc: sacc.Sacc) -> None`
-    -   `calculate_loglike(tools: ModelingTools) -> float`
-    -   Currently, only `GaussFamily` is implemented.
+    -   `compute_loglike(tools: ModelingTools) -> float`
+    -   Built-in implementations derive from `GaussFamily`.
 
 ## Building blocks for `GaussFamily` likelihoods
 
--   Statistics: provide access to observations (a *data vector*) and calculate predictions (a *theory vector*) based on a set of parameters (a *cosmology*).
+-   Statistics: supply ordered observed or supplied values (a *data vector*) and compute one prediction per entry (a *theory vector*) at specified model parameter values.
     -   `get_data_vector() -> DataVector`
     -   `compute_theory_vector(tools: ModelingTools) -> TheoryVector`
-    -   May contain *systematics*.
+    -   May use components that model systematic effects.
 -   Two point statistics: represented by class `TwoPoint`
-    -   Contains two `Source`s and calculates the correlation between them.
+    -   Uses two `Source`s to predict a correlation of their projected observables.
     -   Use the same `Source` twice for auto-correlation.
 
 ## Building blocks for `TwoPoint` statistics
 
--   Sources: associated with one or more `Tracer`s
-    -   `Tracer`: encapulates a `pyccl.Tracer` with optional metainformation of how to calculate it.
+-   `Source`: associated with one SACC tracer name; creates one or more Firecrown `Tracer`s.
+    -   Firecrown `Tracer`: wraps a CCL tracer (`pyccl.Tracer`) with a tracer component name and optional modeling information.
         [Caution]{.alert}: this code currently contains some features that are nowhere used.
 	We are working on simplification of this code.
-    -   Defines a `dataclass` that is used by the source to create the `pyccl.Tracer` object.
--   Systematics are associated with a type of source:
+    -   Defines source-argument data classes used by the `Source` to create Firecrown `Tracer` objects.
+-   Objects that model systematic effects are associated with a `Source` type:
     -    `apply(self, tools: ModelingTools, tracer_args: T) -> T`
     -    The type `T` is a the `dataclass` mentioned above.
 -   [Caution]{.alert}: These abstractions are currently under review.
@@ -88,7 +88,7 @@ In a factory function:
 
 -   Define source systematics
 -   Create `Source` objects
--   Create `Statistics` objects
+-   Create `Statistic` objects
 -   Create the `Likelihood` and `ModelingTools` objects
 -   Load SACC data into the `Likelihood` object
 -   Return the `Likelihood` and `ModelingTools`

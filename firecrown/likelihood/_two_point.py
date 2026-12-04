@@ -70,16 +70,16 @@ def calculate_angular_cl(
     tracer1: Tracer,
     int_options: ClIntegrationOptions | None = None,
 ) -> npt.NDArray[np.float64]:
-    """Calculate the angular multipole moments.
+    """Calculate the angular power spectrum for two Firecrown tracers.
 
     :param ells: The angular wavenumbers at which to compute the power spectrum.
-    :param pk_name: The name of the power spectrum to return.
-    :param scale0: The scale factor for the first tracer.
-    :param scale1: The scale factor for the second tracer.
+    :param pk_name: The name of the 3D power spectrum to project.
+    :param scale0: The scale factor for the first Firecrown tracer.
+    :param scale1: The scale factor for the second Firecrown tracer.
     :param tools: The modeling tools to use.
-    :param tracer0: The first tracer to use.
-    :param tracer1: The second tracer to use.
-    :returns: The angular multipole moments.
+    :param tracer0: The first Firecrown tracer.
+    :param tracer1: The second Firecrown tracer.
+    :returns: The angular power spectrum evaluated at the requested multipoles.
     """
     pk = calculate_pk(pk_name, tools, tracer0, tracer1)
     cosmo_in = tools.get_ccl_cosmology()
@@ -103,14 +103,17 @@ def calculate_angular_cl(
 class TwoPoint(Statistic):
     """A two-point statistic.
 
-    A two-point statistic represents the correlation between two measurements.
-    If the same source is used twice, this produces an autocorrelation.
+    A two-point statistic supplies the data vector for a correlation between
+    two projected observables. It computes the theory vector using the
+    Firecrown tracers created by its two Sources. If the same Source is used
+    twice, the statistic is an autocorrelation.
 
     This class supports various two-point statistics including shear correlation
     functions, galaxy-shear correlation functions, and galaxy clustering
     statistics in both harmonic and real space.
 
-    The `sacc_data_type` parameter specifies the type of two-point statistic.
+    The `sacc_data_type` parameter specifies the SACC data type represented by
+    the statistic.
     Valid SACC data types map to CCL correlation function types or power spectra:
 
     * `galaxy_density_cl`: CCL angular power spectrum (cl)
@@ -124,8 +127,8 @@ class TwoPoint(Statistic):
     * `cmbGalaxy_convergenceShear_xi_t`: CCL position-shear cross-correlation (gl)
 
     The `ell_or_theta` parameter allows generating ell or theta values for
-    computing statistics when the corresponding data is not present in the SACC
-    file. It accepts a dictionary with keys: `minimum` (float), `maximum`
+    computing the theory vector when the corresponding data is not present in
+    the SACC file. It accepts a dictionary with keys: `minimum` (float), `maximum`
     (float), `n` (int), and `binning` (str, 'log' or 'lin').
 
     The `ell_for_xi` parameter configures ell values for computing power spectra
@@ -279,11 +282,8 @@ class TwoPoint(Statistic):
 
         :returns: A TwoPoint statistic.
         """
-        # metadata.XY.x/Y are typed as Tracer (protocol). In this code path we
-        # expect concrete TomographicBin instances (with redshift arrays). Use
-        # runtime isinstance checks and raise an informative error if this is
-        # not the case — this both documents the assumption and narrows the
-        # type for the type checker.
+        # metadata.XY.x/y contain ProjectedField metadata. Factories select the
+        # concrete Source implementation from that metadata and its measurement.
         source0 = use_source_factory(
             metadata.XY.x, metadata.XY.x_measurement, tp_factory
         )
@@ -369,9 +369,9 @@ class TwoPoint(Statistic):
         return UpdatableCollection(two_point_list)
 
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the data for this statistic from the SACC file.
+        """Initialize the Sources and read the measurement for this statistic.
 
-        :param sacc_data: The data in the sacc format.
+        :param sacc_data: The SACC object with the tracer inputs and measurements.
         """
         self.theory.initialize_sources(sacc_data)
 
@@ -401,10 +401,8 @@ class TwoPoint(Statistic):
                 )
         else:
             if self.theory.ell_or_theta_config is None:
-                # The SACC file has no data points, just a tracer, in this case we
-                # are building the statistic from scratch. In this case the user
-                # must have set the dictionary ell_or_theta, containing the
-                # minimum, maximum and number of bins to generate the ell values.
+                # Without a matching SACC measurement, ell_or_theta is required
+                # to generate the theta bins.
                 raise RuntimeError(
                     f"Tracers '{self.theory.sacc_tracers}' for data type "
                     f"'{self.theory.sacc_data_type}' "
@@ -478,10 +476,8 @@ class TwoPoint(Statistic):
                 ells = replacement_ells
         else:
             if self.theory.ell_or_theta_config is None:
-                # The SACC file has no data points, just a tracer, in this case we
-                # are building the statistic from scratch. In this case the user
-                # must have set the dictionary ell_or_theta, containing the
-                # minimum, maximum and number of bins to generate the ell values.
+                # Without a matching SACC measurement, ell_or_theta is required
+                # to generate the ell bins.
                 raise RuntimeError(
                     f"Tracers '{self.theory.sacc_tracers}' for data type "
                     f"'{self.theory.sacc_data_type}' "
@@ -512,10 +508,10 @@ class TwoPoint(Statistic):
         self._data = value
 
     def compute_theory_vector_real_space(self, tools: ModelingTools) -> TheoryVector:
-        """Compute a two-point statistic in real space.
+        """Compute this two-point statistic's theory vector in real space.
 
-        This method computes the two-point statistic in real space. It first computes
-        the Cl's in harmonic space and then translates them to real space using CCL.
+        This method first computes the Cl's in harmonic space and then translates
+        them to real space using CCL.
         """
         assert self.theory.ccl_kind != "cl"
         assert self.theory.thetas is not None
@@ -549,11 +545,10 @@ class TwoPoint(Statistic):
     def compute_theory_vector_harmonic_space(
         self, tools: ModelingTools
     ) -> TheoryVector:
-        """Compute a two-point statistic in harmonic space.
+        """Compute this two-point statistic's theory vector in harmonic space.
 
-        This method computes the two-point statistic in harmonic space. It computes
-        either the Cl's at the ells provided by the SACC file or the ells required
-        for the window function.
+        This method computes either the Cl's at the ells provided by the SACC file
+        or the ells required for the window function.
         """
         assert self.theory.ccl_kind == "cl"
         assert self.theory.ells is not None
@@ -599,7 +594,7 @@ class TwoPoint(Statistic):
         return TheoryVector.create(theory_vector)
 
     def _compute_theory_vector(self, tools: ModelingTools) -> TheoryVector:
-        """Compute a two-point statistic from sources."""
+        """Compute this two-point statistic's theory vector from its sources."""
         if self.theory.ccl_kind == "cl":
             return self.compute_theory_vector_harmonic_space(tools)
 

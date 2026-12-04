@@ -76,7 +76,7 @@ from tests._types import (
 # preserving the intentionally invalid three-tracer inputs.
 @dataclass(frozen=True, kw_only=True)
 class SaccRealThreeTracerFixture:
-    """Real SACC data with an intentionally invalid three-tracer correlation.
+    """Real-space SACC fixture with a correlation referencing three tracers.
 
     :param sacc_data: SACC data retaining the three-tracer rejection input.
     :param distributions: Input redshift distributions keyed by tracer name.
@@ -88,7 +88,7 @@ class SaccRealThreeTracerFixture:
 
 @dataclass(frozen=True, kw_only=True)
 class SaccHarmonicThreeTracerFixture:
-    """Harmonic SACC data with an intentionally invalid three-tracer correlation.
+    """Harmonic SACC fixture with a spectrum referencing three tracers.
 
     :param sacc_data: SACC data retaining the three-tracer rejection input.
     :param distributions: Input redshift distributions keyed by tracer name.
@@ -238,7 +238,7 @@ def fixture_sacc_galaxy_cells_three_tracers() -> SaccHarmonicThreeTracerFixture:
 def test_extract_all_tracers_cells(
     sacc_galaxy_cells: SaccGalaxyHarmonicFixture,
 ) -> None:
-    """Extract harmonic tracer distributions matching the fixture inputs.
+    """Extract tomographic bins matching the harmonic fixture distributions.
 
     :param sacc_galaxy_cells: Harmonic SACC data and named expected distributions.
     """
@@ -256,9 +256,9 @@ def test_extract_all_tracers_cells(
 def test_extract_all_tracers_xis(
     sacc_galaxy_xis: SaccGalaxyRealFixture,
 ) -> None:
-    """Extract real tracer distributions matching the fixture inputs.
+    """Extract tomographic bins matching the real-space fixture distributions.
 
-    :param sacc_galaxy_xis: Real SACC data and named expected distributions.
+    :param sacc_galaxy_xis: Real-space SACC data and named expected distributions.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
     tracers = sacc_galaxy_xis.distributions
@@ -483,7 +483,7 @@ def test_extract_all_tracers_skips_non_nztracer() -> None:
     cov = np.diag(np.ones_like(Cells) * 0.01)
     sacc_data.add_covariance(cov)
 
-    # Extract tracers - should only get the NZTracer, skipping DeltaFunctionTracer
+    # Only the NZTracer should yield a tomographic bin.
     all_tracers = extract_all_tracers_tomographic_bins(sacc_data)
 
     # Verify only the NZTracer was extracted
@@ -678,7 +678,7 @@ def test_extract_all_metadata_index_reals(
 ) -> None:
     """Extract real metadata indices for every input spectrum.
 
-    :param sacc_galaxy_xis: Real SACC data and expected spectra.
+    :param sacc_galaxy_xis: Real-space SACC data and expected correlations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
     tracer_pairs = sacc_galaxy_xis.spectra
@@ -696,7 +696,7 @@ def test_extract_all_metadata_index_reals_by_type(
 ) -> None:
     """Filter real metadata indices to the requested density data type.
 
-    :param sacc_galaxy_xis: Real SACC data and expected spectra.
+    :param sacc_galaxy_xis: Real-space SACC data and expected correlations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
     tracer_pairs = sacc_galaxy_xis.spectra
@@ -731,7 +731,7 @@ def test_extract_all_data_types_three_tracers_reals(
 ) -> None:
     """Reject real-space metadata for a correlation containing three tracers.
 
-    :param sacc_galaxy_xis_three_tracers: Real SACC data and input
+    :param sacc_galaxy_xis_three_tracers: Real-space SACC data and input
         redshift distributions for src0, lens0, and lens1.
     """
     sacc_data = sacc_galaxy_xis_three_tracers.sacc_data
@@ -771,7 +771,7 @@ def test_extract_all_photoz_bin_combinations_reals(
 ) -> None:
     """Recover expected real bin combinations and their SACC names.
 
-    :param sacc_galaxy_xis: Real SACC data and expected spectra.
+    :param sacc_galaxy_xis: Real-space SACC data and expected correlations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
     tracer_pairs = sacc_galaxy_xis.spectra
@@ -858,7 +858,7 @@ def test_make_reals(
 ) -> None:
     """Construct real metadata from extracted bin combinations and angular grids.
 
-    :param sacc_galaxy_xis: Real SACC data used to extract bin combinations.
+    :param sacc_galaxy_xis: Real-space SACC data used to extract bin combinations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
     thetas = np.linspace(0.0, 2.0 * np.pi, 20, dtype=np.float64)
@@ -939,7 +939,7 @@ def test_extract_all_real_data(
 ) -> None:
     """Extract consistent real measurements matching the fixture inputs.
 
-    :param sacc_galaxy_xis: Real SACC data and named expected spectra.
+    :param sacc_galaxy_xis: Real-space SACC data and named expected correlations.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
     tracer_pairs = sacc_galaxy_xis.spectra
@@ -1282,7 +1282,7 @@ def test_constructor_reals_metadata(
 ) -> None:
     """Construct TwoPoint statistics from extracted real metadata.
 
-    :param sacc_galaxy_xis: Real SACC data and expected spectra.
+    :param sacc_galaxy_xis: Real-space SACC data and expected correlations.
     :param tp_factory: Factory for the statistics' sources.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
@@ -1308,7 +1308,7 @@ def test_constructor_reals_data(
 ) -> None:
     """Construct TwoPoint statistics matching the input real measurements.
 
-    :param sacc_galaxy_xis: Real SACC data and expected spectra.
+    :param sacc_galaxy_xis: Real-space SACC data and expected correlations.
     :param tp_factory: Factory for the statistics' sources.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
@@ -1452,7 +1452,7 @@ def test_compare_constructors_reals(
 ) -> None:
     """Compare real measurement construction with the original SACC read path.
 
-    :param sacc_galaxy_xis: Real SACC data for both construction paths.
+    :param sacc_galaxy_xis: Real-space SACC data for both construction paths.
     :param tp_factory: Factory for the statistics' sources.
     :param tools_with_vanilla_cosmology: Tools for comparing theory vectors.
     """
@@ -1528,7 +1528,7 @@ def test_extract_all_data_real_no_cov(
 ) -> None:
     """Reject missing covariance without mutating the shared real fixture.
 
-    :param sacc_galaxy_xis: Shared real SACC data and named expectations.
+    :param sacc_galaxy_xis: Shared real-space SACC data and named expectations.
     """
     shared_sacc = sacc_galaxy_xis.sacc_data
     shared_covariance = shared_sacc.covariance
@@ -2491,7 +2491,7 @@ def test_extract_all_real_metadata_with_selector(
 ) -> None:
     """Test extract_all_real_metadata with bin_pair_selector.
 
-    :param sacc_galaxy_xis: Real SACC data to filter by auto-correlation.
+    :param sacc_galaxy_xis: Real-space SACC data to filter by auto-correlation.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
@@ -2523,7 +2523,7 @@ def test_extract_all_real_metadata_with_lens_selector(
 ) -> None:
     """Test extract_all_real_metadata with lens bin selector.
 
-    :param sacc_galaxy_xis: Real SACC data to filter by lens measurements.
+    :param sacc_galaxy_xis: Real-space SACC data to filter by lens measurements.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
@@ -2546,7 +2546,7 @@ def test_extract_all_real_metadata_with_combined_selector(
 ) -> None:
     """Test extract_all_real_metadata with combined selectors.
 
-    :param sacc_galaxy_xis: Real SACC data to filter by combined selectors.
+    :param sacc_galaxy_xis: Real-space SACC data to filter by combined selectors.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
@@ -2602,11 +2602,11 @@ def test_extract_all_real_metadata_with_or_selector(
 ) -> None:
     """Test extract_all_real_metadata with OR selector.
 
-    :param sacc_galaxy_xis: Real SACC data to filter by alternative selectors.
+    :param sacc_galaxy_xis: Real-space SACC data to filter by alternative selectors.
     """
     sacc_data = sacc_galaxy_xis.sacc_data
 
-    # Get all tracers to find specific bin names
+    # Extract the tomographic bins to get their SACC tracer names.
     tracers = extract_all_tracers_tomographic_bins(sacc_data)
     if len(tracers) < 2:
         pytest.skip("Need at least 2 tracers for this test")

@@ -1,8 +1,7 @@
 """Supernova SRD likelihood factory for Firecrown analysis.
 
-This module defines the likelihood factory function for supernova SRD analysis.
-It demonstrates how to set up supernova sources and create the corresponding
-likelihood from SACC data.
+The factory builds a Gaussian likelihood for supernova apparent magnitudes
+supplied in a SACC file.
 """
 
 from pathlib import Path
@@ -20,15 +19,16 @@ from firecrown.modeling_tools import (
 def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTools]:
     """Build a supernova SRD likelihood.
 
-    Creates a Gaussian likelihood for supernova analysis with:
-    - Supernova source with systematic effects
-    - SACC data file integration with validation
+    The ``Supernova`` statistic reads the supplied apparent magnitudes and
+    predicts the corresponding magnitudes using the cosmological distance
+    modulus and a shared absolute-magnitude parameter.
 
     Required parameters:
+
     - sacc_file: Path to SACC data file
 
     :param params: Named parameters containing configuration
-    :returns: Configured ConstGaussian likelihood object
+    :returns: Configured ConstGaussian likelihood and ModelingTools
     :raises ValueError: If required parameters are missing
     :raises FileNotFoundError: If SACC file does not exist
     """
@@ -40,17 +40,15 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     # Create supernova statistic
     stat = sn.Supernova(sacc_tracer="sn_ddf_sample")
 
-    # Build Gaussian likelihood from supernova statistics
+    # Build the Gaussian likelihood from the supernova statistic.
     likelihood = ConstGaussian(statistics=[stat])
 
     # Validate and load SACC data file
     assert sacc_file.exists(), f"SACC file not found: {sacc_file}"
     sacc_data = load_sacc_data(sacc_file)
 
-    # Initialize likelihood with SACC data
-    # - Supernova statistic extracts relevant data
-    # - Source receives corresponding supernova measurements
-    # - Covariance matrix is loaded for parameter estimation
+    # The statistic reads the apparent magnitudes and redshifts for the named
+    # SACC tracer, and the likelihood loads the corresponding covariance.
     likelihood.read(sacc_data)
 
     # Create modeling tools with CCL factory for cosmological calculations

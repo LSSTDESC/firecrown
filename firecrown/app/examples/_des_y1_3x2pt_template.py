@@ -9,43 +9,35 @@ from firecrown.likelihood.factories import load_sacc_data
 from firecrown.modeling_tools import CCLFactory, ModelingTools
 
 
-# The likelihood used for DES Y1 3x2pt analysis is a Gaussian likelihood, which
-# necessitates providing a list of statistics that are each represented by a two-point
-# function. To construct the two-point function, a list of sources is required, with
-# each source being responsible for computing the theoretical prediction for a specific
-#  segment of the data. These sources are created using the build_likelihood function
-# and also contain a list of systematics. The systematics are classes that modify the
-# theoretical prediction and are also constructed in the build_likelihood function.
 def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTools]:
-    """Build the DES Y1 3x2pt likelihood."""
-    # Creates a LAI systematic. This is a systematic that is applied to all
-    # weak-lensing probes. The `sacc_tracer` argument is used to identify the section
-    # of the SACC file that this systematic will be applied to. In this case we want to
-    # apply it to all weak-lensing probes, so we use the empty string.
+    """Build the DES Y1 3x2pt likelihood and its modeling tools.
+
+    Each ``TwoPoint`` statistic supplies a data vector from SACC and computes
+    the corresponding theory vector using the Firecrown ``Tracer`` objects
+    produced by its ``Source`` objects.
+    """
+    # Share one linear intrinsic alignment model across all weak-lensing Sources.
+    # The empty string leaves the shared parameters without a bin-specific prefix;
+    # passing this object to each Source is what makes it apply to all bins.
     lai_systematic = wl.LinearAlignmentSystematic(sacc_tracer="")
 
-    # Creating sources, each one maps to a specific section of a SACC file. In this
-    # case src0, src1, src2 and src3 describe weak-lensing probes. The sources are
-    # saved in a dictionary since they will be used by one or more two-point function.
+    # Associate each weak-lensing Source with a SACC tracer name (src0 through src3)
+    # so it can be reused across two-point statistics.
     sources: dict[str, wl.WeakLensing | nc.NumberCounts] = {}
 
     for i in range(4):
-        # Each weak-lensing section has its own multiplicative bias. Parameters reflect
-        # this by using src{i}_ prefix.
+        # Give each source-galaxy bin its own shear calibration parameter.
         mbias = wl.MultiplicativeShearBias(sacc_tracer=f"src{i}")
 
-        # We also include a photo-z shift bias (a constant shift in dndz). We also have
-        # a different parameter for each bin, so here again we use the src{i}_ prefix.
+        # Model photo-z bias by shifting each bin's inferred redshift distribution
+        # with a separate parameter prefixed by its SACC tracer name.
         wl_pzshift = wl.PhotoZShift(sacc_tracer=f"src{i}")
 
-        # Now we can finally create the weak-lensing source that will compute the
-        # theoretical prediction for that section of the data, given the systematics.
         sources[f"src{i}"] = wl.WeakLensing(
             sacc_tracer=f"src{i}", systematics=[lai_systematic, mbias, wl_pzshift]
         )
 
-    # Creating the number counting sources. There are five sources each one labeled by
-    # lens{i}.
+    # Create number-counts Sources for the five lens-sample SACC tracer names.
     for i in range(5):
         # We also include a photo-z shift for the dndz.
         nc_pzshift = nc.PhotoZShift(sacc_tracer=f"lens{i}")
@@ -55,9 +47,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
             sacc_tracer=f"lens{i}", systematics=[nc_pzshift], derived_scale=True
         )
 
-    # Now that we have all sources we can instantiate all the two-point functions. The
-    # weak-lensing sources have two "data types", for each one we create a new
-    # two-point function.
+    # Build a TwoPoint statistic for each shear SACC data type and bin pair.
     stats = {}
     for stat, sacc_stat in [
         ("xip", "galaxy_shear_xi_plus"),
@@ -72,8 +62,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
                     source1=sources[f"src{j}"],
                     sacc_data_type=sacc_stat,
                 )
-    # The following two-point function objects compute the cross correlations between
-    # the weak-lensing and number count sources.
+    # Build the statistics for shear-density cross-correlations.
     for j in range(5):
         for i in range(4):
             stats[f"gammat_lens{j}_src{i}"] = TwoPoint(
@@ -82,7 +71,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
                 sacc_data_type="galaxy_shearDensity_xi_t",
             )
 
-    # Finally the instances for the lensing auto-correlations are created.
+    # Build the galaxy-density autocorrelation statistic for each lens bin.
     for i in range(5):
         stats[f"wtheta_lens{i}_lens{i}"] = TwoPoint(
             source0=sources[f"lens{i}"],
@@ -90,8 +79,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
             sacc_data_type="galaxy_density_xi",
         )
 
-    # Here we instantiate the actual likelihood. The statistics argument carry the
-    # order of the data/theory vector.
+    # The statistic order determines the order of both likelihood vectors.
     likelihood = ConstGaussian(statistics=list(stats.values()))
 
     # We load the correct SACC file.
@@ -100,13 +88,11 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_file = os.path.expandvars(sacc_file)
     sacc_data = load_sacc_data(sacc_file)
 
-    # The read likelihood method is called passing the loaded SACC file, the two-point
-    # functions will receive the appropriated sections of the SACC file and the sources
-    # their respective dndz.
+    # Read the selected measurements and covariance, and load the SACC calibration
+    # for each Source.
     likelihood.read(sacc_data)
 
     modeling_tools = ModelingTools(ccl_factory=CCLFactory(require_nonlinear_pk=True))
 
-    # This script will be loaded by the appropriated connector. The framework
-    # will call the factory function that should return a Likelihood instance.
+    # The connector calls this factory and receives both objects.
     return likelihood, modeling_tools

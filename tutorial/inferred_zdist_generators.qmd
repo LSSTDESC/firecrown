@@ -9,7 +9,7 @@ format: html
 ## Purpose of this document
 
 In the previous [tutorial](tomographic_bin.qmd), we explored how to use `TomographicBin` objects to represent redshift distributions for galaxies. 
-These distributions are necessary for modeling galaxy redshift distributions and can be created using various methods.
+An inferred redshift distribution estimates the distribution of true redshifts for the selected galaxy population, even when the selection uses photometric redshifts.
 In this tutorial, we will focus on generating these distributions using the `ZDistLSSTSRD` class in Firecrown. 
 This class generates redshift distributions in accordance with the LSST Science Requirements Document (SRD).
 
@@ -19,8 +19,7 @@ P(z|B_i, \theta) \equiv \frac{\mathrm{d}n}{\mathrm{d}z}(z;B_i, \theta),
 $${#eq-Pi}
 where $B_i$ is the $i$-th bin of the photometric redshifts, and $\theta$ is a set of parameters that describe the model.
 
-In Firecrown this distribution is represented as an object of type `TomographicBin`[^1].
-An object of this type contains the redshifts, the corresponding probabilities, and the data-type of the measurements.
+In Firecrown a `TomographicBin`[^1] describes the bin and contains the redshift grid, the inferred distribution sampled on it, and the available measurement types.
 Firecrown also provides facilities to generate these distributions, given a chosen model.
 In `firecrown.generators`, we have the `ZDistLSSTSRD` class, which can be used to generate redshift distributions according to the LSST SRD.
 

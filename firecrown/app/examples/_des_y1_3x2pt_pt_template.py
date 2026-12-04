@@ -2,10 +2,10 @@
 
 This module demonstrates how to build a DES Y1 3x2pt likelihood using
 perturbation theory (PT) for modeling non-linear galaxy bias and intrinsic
-alignments. This is a simplified example showing one source and one lens
-bin with PT-based systematics.
+alignments. This simplified example uses one source-galaxy bin and one lens bin.
 
 Key differences from the standard template:
+
 - Uses TattAlignmentSystematic for redshift-dependent intrinsic alignment
 - Includes PTNonLinearBiasSystematic for perturbative galaxy bias modeling
 - Configures EulerianPTCalculator for PT-based power spectrum calculations
@@ -24,9 +24,9 @@ from firecrown.modeling_tools import CCLFactory, ModelingTools
 
 
 def _build_sources() -> tuple[wl.WeakLensing, nc.NumberCounts]:
-    """Create weak lensing and number counts sources with systematics.
+    """Create weak-lensing and number-counts Sources with systematic effects.
 
-    :returns: Tuple of (weak lensing source, number counts source)
+    :returns: The Sources for SACC tracer names ``src0`` and ``lens0``, respectively
     """
     ia_systematic = wl.TattAlignmentSystematic(include_z_dependence=True)
     src_pzshift = wl.PhotoZShift(sacc_tracer="src0")
@@ -49,8 +49,8 @@ def _build_two_point_statistics(
 ) -> list[TwoPoint]:
     """Create two-point correlation statistics.
 
-    :param src0: Weak lensing source
-    :param lens0: Number counts source
+    :param src0: Weak-lensing Source for the source-galaxy bin
+    :param lens0: Number-counts Source for the lens bin
     :returns: List of two-point statistics
     """
     return [
@@ -67,11 +67,13 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     """Build DES Y1 3x2pt likelihood with perturbation theory modeling.
 
     This simplified example demonstrates PT-based modeling with:
-    - One weak lensing source (src0) with Tatt IA systematic
-    - One lens population (lens0) with PT non-linear bias
+
+    - A weak-lensing Source (``src0``) that models intrinsic alignment with TATT
+    - A number-counts Source (``lens0``) that models non-linear galaxy bias with PT
     - All four two-point correlation types (xi+, xi-, gamma_t, w_theta)
 
     Required parameters:
+
     - sacc_file: Path to SACC data file
 
     :param params: Named parameters containing configuration
@@ -115,9 +117,8 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_data = load_sacc_data(sacc_file)
 
     # Initialize likelihood with SACC data
-    # - Two-point functions extract relevant correlation functions
-    # - Sources receive corresponding redshift distributions
-    # - Covariance matrix is loaded for parameter estimation
+    # The statistics read the supplied correlations, the Sources read the inferred
+    # redshift distributions, and the likelihood loads the covariance.
     likelihood.read(sacc_data)
 
     # Return likelihood and modeling tools for parameter estimation

@@ -27,20 +27,20 @@ In Firecrown, this means writing a new *likelihood factory function* -- the func
 
 -   We will write a new *factory function* that will generate a likelihood that can be used with any of the supported samplers.
 -   This likelihood will use some new data.
--   It will use some existing statistics and systematics.
+-   It will use the existing `Supernova` statistic for apparent magnitudes.
 -   The only new code will be our factory function, which assembles the specific instance of `ConstGaussian` that we want to use for our (toy) analysis.
 
 ## Organize your data
 
 -   Firecrown expects data to be in [SACC](https://sacc.readthedocs.io) format.
--   Tracers: these are what you have observed
--   Covariance: correlations between observations
+-   SACC tracers: named data-side objects that may also carry calibration and bin metadata. The supernova SACC tracer identifies the sample but does not make apparent magnitude a cosmological tracer of matter density.
+-   Data points: observed values associated with SACC tracer combinations
+-   SACC covariance: the covariance matrix for the measurement entries
 
 ## Select your statistics
 
--   How do you predict what you expect to observe, given a cosmology?
+-   Which statistic supplies your data vector and predicts its entries at specified model parameter values?
 -   What are your nuisance parameters?
-  -   Encapsulate these as statistics
   -   Are they fixed values, or are you sampling over them?
 
 ## Write tests as you go along

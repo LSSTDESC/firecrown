@@ -31,7 +31,7 @@ with any of the supported sampling frameworks):
    factory function
 #. call :meth:`read` passing in the :class:`sacc.Sacc` object containing all
    the necessary data
-#. for each call to :meth:`calculate_loglike`, prepare `like` for the new
+#. for each call to :meth:`compute_loglike`, prepare `like` for the new
    calculation:
 
     #. call :meth:`update` on the :class:`ParamsMap` object you are using the
@@ -39,7 +39,7 @@ with any of the supported sampling frameworks):
     #. call :meth:`prepare` on the :class:`ModelingTools` object you are using.
     #. call :meth:`update` on `like`, passing in the :class:`ParamsMap` you
        just updated.
-#. call :meth:`calculate_loglike` passing the current :class:`ModelingTools`
+#. call :meth:`compute_loglike` passing the current :class:`ModelingTools`
    object.
 #. call :meth:`reset` to free any held resources and to prepare `like` for the
    next cycle.

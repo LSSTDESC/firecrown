@@ -1,4 +1,4 @@
-"""Support for the family of Gaussian likelihoods."""
+"""Support for Gauss family likelihoods."""
 
 from __future__ import annotations
 
@@ -115,20 +115,22 @@ def enforce_states(
 
 
 class GaussFamily(Likelihood, ABC):
-    """GaussFamily is the base class for likelihoods based on a chi-squared calculation.
+    """Base class for likelihoods based on a chi-squared discrepancy.
 
-    It provides an implementation of Likelihood.compute_chisq. Derived classes must
-    implement the abstract method compute_loglike, which is inherited from Likelihood.
+    The constituent statistics supply the data vector and compute the theory
+    vector in the same order. The inverse covariance weights their difference
+    in the chi-squared calculation. Subclasses implement compute_loglike to
+    specify the likelihood form.
 
-    GaussFamily (and all classes that inherit from it) must abide by the the
-    following rules regarding the order of calling of methods.
+    GaussFamily (and all classes that inherit from it) must follow these rules
+    for the order of method calls.
 
       1. after a new object is created, :meth:`read` must be called before any
          other method in the interface.
       2. after :meth:`read` has been called it is legal to call
          :meth:`get_data_vector`, or to call :meth:`update`.
       3. after :meth:`update` is called it is then legal to call
-         :meth:`calculate_loglike` or :meth:`get_data_vector`, or to reset
+         :meth:`compute_loglike` or :meth:`get_data_vector`, or to reset
          the object (returning to the pre-update state) by calling
          :meth:`reset`. It is also legal to call :meth:`compute_theory_vector`.
       4. after :meth:`compute_theory_vector` is called it is legal to call
@@ -146,7 +148,7 @@ class GaussFamily(Likelihood, ABC):
     ) -> None:
         """Initialize the base class parts of a GaussFamily object.
 
-        :param statistics: A list of statistics to be include in chisquared calculations
+        :param statistics: The statistics to include in chi-squared calculations.
         :param use_cholesky: Whether to use Cholesky decomposition for chi-squared
             calculation. Set to False if covariance modifications make Cholesky
             incompatible.
@@ -180,8 +182,10 @@ class GaussFamily(Likelihood, ABC):
     ) -> GaussFamily:
         """Create a GaussFamily object in the READY state.
 
-        :param statistics: A list of statistics to be include in chisquared calculations
-        :param covariance: The covariance matrix of the statistics
+        :param statistics: The initialized statistics to include in chi-squared
+            calculations.
+        :param covariance: The covariance matrix indexed by the statistics' SACC
+            indices.
         :returns: A ready GaussFamily object
         """
         obj = cls(statistics)
@@ -226,7 +230,10 @@ class GaussFamily(Likelihood, ABC):
         failure_message="read() must only be called once",
     )
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the covariance matrix for this likelihood from the SACC file.
+        """Initialize the statistics and assemble the data vector and covariance.
+
+        The likelihood selects and orders the SACC covariance entries to match
+        the concatenated data vector, retaining covariance between statistics.
 
         :param sacc_data: The SACC data object to be read
         """
@@ -245,12 +252,12 @@ class GaussFamily(Likelihood, ABC):
         self._set_covariance(covariance)
 
     def _set_covariance(self, covariance: npt.NDArray[np.float64]) -> None:
-        """Set the covariance matrix.
+        """Assemble the data vector and align the covariance matrix with it.
 
         This method is used to set the covariance matrix and perform the
         necessary calculations to prepare the likelihood for computation.
 
-        :param covariance: The covariance matrix for this likelihood
+        :param covariance: The input covariance matrix, in SACC index order.
         """
         indices_list = []
         data_vector_list = []
@@ -346,7 +353,7 @@ class GaussFamily(Likelihood, ABC):
         failure_message="update() must be called before compute_theory_vector()",
     )
     def compute_theory_vector(self, tools: ModelingTools) -> npt.NDArray[np.float64]:
-        """Computes the theory vector using the current instance of pyccl.Cosmology.
+        """Compute the theory vector in data-vector order at the current parameters.
 
         :param tools: Current ModelingTools object
         :returns: The computed theory vector
@@ -464,7 +471,7 @@ class GaussFamily(Likelihood, ABC):
         failure_message="update() must be called before compute_chisq()",
     )
     def compute_chisq(self, tools: ModelingTools) -> float:
-        """Calculate and return the chi-squared for the given cosmology.
+        """Calculate the chi-squared discrepancy at the current model parameters.
 
         :param tools: the ModelingTools to be used in the calculation of the
             theory vector
@@ -511,11 +518,11 @@ class GaussFamily(Likelihood, ABC):
     def make_realization(
         self, sacc_data: sacc.Sacc, add_noise: bool = True, strict: bool = True
     ) -> sacc.Sacc:
-        """Create a new realization of the model.
+        """Write a model realization into a new SACC object.
 
-        :param sacc_data: The SACC data object containing the covariance matrix
-            to be read
-        :param add_noise: If True, add noise to the realization.
+        :param sacc_data: The SACC object used as a template for the output.
+        :param add_noise: If True, generate noisy values using the subclass's
+            realization method. If False, use the previously computed theory vector.
         :param strict: If True, check that the indices of the realization cover
             all the indices of the SACC data object.
         :returns: The SACC data object containing the new realization

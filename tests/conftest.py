@@ -149,7 +149,7 @@ def _skip_tests(items: list[pytest.Item], keyword: str, reason: str) -> None:
 
 @pytest.fixture(name="empty_pyccl_tracer", scope="session")
 def fixture_empty_pyccl_tracer() -> pyccl.Tracer:
-    """Return an empty tracer."""
+    """Return an empty CCL tracer."""
     return pyccl.Tracer()
 
 
@@ -752,7 +752,7 @@ def fixture_sacc_galaxy_cells_lens0_lens1() -> SaccHarmonicCrossBinFixture:
 
 @pytest.fixture(name="sacc_galaxy_xis_lens0_lens0")
 def fixture_sacc_galaxy_xis_lens0_lens0() -> SaccGalaxyRealFixture:
-    """Build unwindowed lens-lens real SACC data and named expectations.
+    """Build unwindowed lens-lens real-space SACC data and named expectations.
 
     :returns: SACC data, the copied lens distribution, and its synthetic correlation.
     """
@@ -785,7 +785,7 @@ def fixture_sacc_galaxy_xis_lens0_lens0() -> SaccGalaxyRealFixture:
 
 @pytest.fixture(name="sacc_galaxy_xis_lens0_lens1")
 def fixture_sacc_galaxy_xis_lens0_lens1() -> SaccRealCrossBinFixture:
-    """Build lens-lens real data and named redshift expectations.
+    """Build lens-lens real-space SACC data and redshift-distribution expectations.
 
     :returns: SACC data and lens0/lens1 distributions sharing the redshift grid.
     """
@@ -848,7 +848,7 @@ def fixture_sacc_galaxy_cells_src0_lens0() -> SaccHarmonicCrossBinFixture:
 
 @pytest.fixture(name="sacc_galaxy_xis_src0_lens0")
 def fixture_sacc_galaxy_xis_src0_lens0() -> SaccRealCrossBinFixture:
-    """Build source-lens real data and named redshift expectations.
+    """Build shear-density real-space SACC data and redshift-distribution expectations.
 
     :returns: SACC data and src0/lens0 distributions sharing the redshift grid.
     """
@@ -886,7 +886,7 @@ def fixture_sacc_galaxy_cells() -> SaccGalaxyHarmonicFixture:
     copy SACC before mutation; expected grids remain shared between records.
 
     :returns: SACC data, sampled redshift distributions by tracer name, and
-        measured cells by ordered tracer pair and data type.
+        synthetic power spectra by ordered SACC tracer pair and data type.
     """
     sacc_data = sacc.Sacc()
 
@@ -953,7 +953,7 @@ def fixture_sacc_galaxy_cwindows() -> SaccGalaxyWindowedFixture:
 
     Module-scoped because SACC objects are expensive to create. Expected grids
     remain shared between records, and windows are shared with SACC data points.
-    Ten support multipoles yield five measured bandpowers; SACC observation
+    Ten support multipoles correspond to five synthetic bandpowers; SACC observation
     labels are unnormalized weighted sums of the support multipoles.
 
     :returns: SACC data, sampled redshift distributions by tracer name, and
@@ -1056,13 +1056,13 @@ def fixture_sacc_galaxy_cwindows() -> SaccGalaxyWindowedFixture:
 
 @pytest.fixture(name="sacc_galaxy_xis", scope="module")
 def fixture_sacc_galaxy_xis() -> SaccGalaxyRealFixture:
-    """Build unwindowed real SACC data and named expectations.
+    """Build unwindowed real-space SACC data and named expectations.
 
     Module-scoped because SACC objects are expensive to create. Consumers must
     copy SACC before mutation; expected grids remain shared between records.
 
     :returns: SACC data, sampled redshift distributions by tracer name, and
-        measured xis by ordered tracer pair and data type.
+        synthetic correlations by ordered SACC tracer pair and data type.
     """
 
     z = (np.linspace(0, 1.0, 256) + 0.05).astype(np.float64)
@@ -1137,13 +1137,13 @@ def fixture_sacc_galaxy_xis() -> SaccGalaxyRealFixture:
 
 @pytest.fixture(name="sacc_galaxy_xis_inverted")
 def fixture_sacc_galaxy_xis_inverted() -> SaccGalaxyRealFixture:
-    """Build inverted real SACC data and named expectations.
+    """Build real-space SACC data with intentionally reversed tracer pairs.
 
     Preserve the intentionally reversed tracer conventions for correction tests.
     Expected grids remain shared between records.
 
     :returns: SACC data, sampled redshift distributions by tracer name, and
-        measured xis by the original inverted tracer-pair and data-type keys.
+        synthetic correlations keyed by tracer pair and data type.
     """
 
     z = (np.linspace(0, 1.0, 256) + 0.05).astype(np.float64)
@@ -1238,7 +1238,7 @@ def fixture_sacc_galaxy_cells_order_convention() -> sacc.Sacc:
 
 @pytest.fixture(name="sacc_galaxy_cells_src0_src0_no_data")
 def fixture_sacc_galaxy_cells_src0_src0_no_data() -> SaccGalaxyDistributionFixture:
-    """Build source SACC tracer data without two-point observations.
+    """Build SACC tracers for source-galaxy bins without two-point observations.
 
     :returns: SACC data and the copied source distribution.
     """
@@ -1353,7 +1353,7 @@ def fixture_sacc_galaxy_cells_src0_src0_no_window() -> SaccGalaxyHarmonicFixture
 
 @pytest.fixture(name="sacc_galaxy_xis_lens0_lens0_real")
 def fixture_sacc_galaxy_xis_lens0_lens0_real() -> SaccGalaxyRealFixture:
-    """Build unwindowed lens-lens real SACC data and named expectations.
+    """Build unwindowed lens-lens real-space SACC data and named expectations.
 
     :returns: SACC data, the lens distribution, and its synthetic correlation.
     """

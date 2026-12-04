@@ -12,7 +12,7 @@ from firecrown.app.sacc._utils import mean_std_tracer
 
 @pytest.fixture(name="mock_tracer")
 def fixture_mock_tracer() -> mdt.TomographicBin:
-    """Create mock tracer with Gaussian distribution."""
+    """Create a tomographic bin with a synthetic Gaussian redshift distribution."""
     z = np.linspace(0.0, 2.0, 100)
     mean = 1.0
     sigma = 0.2
