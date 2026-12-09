@@ -97,20 +97,18 @@ class TattAlignmentSystematicFactory(BaseModel):
             the created TattAlignmentSystematic object.
         :returns: The created TattAlignmentSystematic object.
         """
-        return TattAlignmentSystematic(bin_name,
-                                       self.include_z_dependence,
-                                       self.ia_a_d_is_bta
-                                       )
+        return TattAlignmentSystematic(
+            bin_name, self.include_z_dependence, self.ia_a_d_is_bta
+        )
 
     def create_global(self) -> TattAlignmentSystematic:
         """Create a TattAlignmentSystematic object.
 
         :returns: The created TattAlignmentSystematic object.
         """
-        return TattAlignmentSystematic(None,
-                                       self.include_z_dependence,
-                                       self.ia_a_d_is_bta
-                                       )
+        return TattAlignmentSystematic(
+            None, self.include_z_dependence, self.ia_a_d_is_bta
+        )
 
 
 WeakLensingSystematicFactory = Annotated[

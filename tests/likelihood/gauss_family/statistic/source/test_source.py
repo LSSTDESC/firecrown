@@ -68,6 +68,9 @@ def fixture_nc_sys_factory(
         wl.MultiplicativeShearBiasFactory(),
         wl.TattAlignmentSystematicFactory(include_z_dependence=True),
         wl.TattAlignmentSystematicFactory(include_z_dependence=False),
+        wl.TattAlignmentSystematicFactory(
+            include_z_dependence=True, ia_a_d_is_bta=True
+        ),
         wl.PhotoZShiftFactory(),
         wl.PhotoZShiftandStretchFactory(),
     ],
@@ -76,6 +79,7 @@ def fixture_nc_sys_factory(
         "MultiplicativeShearBiasFactory",
         "TattAlignmentSystematicFactory_z",
         "TattAlignmentSystematicFactory",
+        "TattAlignmentSystematicFactory_z_bta",
         "PhotoZShiftFactory",
         "PhotoZShiftandStretchFactory",
     ],
@@ -677,44 +681,39 @@ def test_photoz_shift_stretch(
 
 
 def _check_tatt_alignment_systematic_zdep(
-    sys: wl.TattAlignmentSystematic, include_z_dependence: bool
+    sys: wl.TattAlignmentSystematic, include_z_dependence: bool, ia_a_d_is_bta: bool
 ) -> None:
     """Check that the TattAlignmentSystematic has the expected z-dependence
-    parameters.
+    parameters: none without z-dependence, and none for the density-dependent
+    term in the b_TA parameterization.
     """
-    z_params = [
-        "ia_zpiv_1",
-        "ia_alphaz_1",
-        "ia_zpiv_2",
-        "ia_alphaz_2",
-        "ia_zpiv_d",
-        "ia_alphaz_d",
-    ]
     default_params = get_default_params(sys)
-    if include_z_dependence:
-        for param in z_params:
-            assert param in default_params
-    else:
-        for param in z_params:
-            assert param not in default_params
+    for term in ["1", "2", "d"]:
+        sampled = include_z_dependence and not (term == "d" and ia_a_d_is_bta)
+        for param in [f"ia_zpiv_{term}", f"ia_alphaz_{term}"]:
+            assert (param in default_params) == sampled
 
 
+@pytest.mark.parametrize("ia_a_d_is_bta", [False, True])
 @pytest.mark.parametrize("include_z_dependence", [True, False])
-def test_tatt_alignment_systematics(include_z_dependence: bool) -> None:
-    sys = wl.TattAlignmentSystematic(include_z_dependence=include_z_dependence)
-    assert isinstance(sys, wl.TattAlignmentSystematic)
-    _check_tatt_alignment_systematic_zdep(
-        sys, include_z_dependence=include_z_dependence
+def test_tatt_alignment_systematics(
+    include_z_dependence: bool, ia_a_d_is_bta: bool
+) -> None:
+    sys = wl.TattAlignmentSystematic(
+        include_z_dependence=include_z_dependence, ia_a_d_is_bta=ia_a_d_is_bta
     )
+    assert isinstance(sys, wl.TattAlignmentSystematic)
+    _check_tatt_alignment_systematic_zdep(sys, include_z_dependence, ia_a_d_is_bta)
 
 
+@pytest.mark.parametrize("ia_a_d_is_bta", [False, True])
 @pytest.mark.parametrize("include_z_dependence", [True, False])
-def test_tatt_alignment_systematic_factory(include_z_dependence: bool) -> None:
+def test_tatt_alignment_systematic_factory(
+    include_z_dependence: bool, ia_a_d_is_bta: bool
+) -> None:
     factory = wl.TattAlignmentSystematicFactory(
-        include_z_dependence=include_z_dependence
+        include_z_dependence=include_z_dependence, ia_a_d_is_bta=ia_a_d_is_bta
     )
     sys = factory.create_global()
     assert isinstance(sys, wl.TattAlignmentSystematic)
-    _check_tatt_alignment_systematic_zdep(
-        sys, include_z_dependence=include_z_dependence
-    )
+    _check_tatt_alignment_systematic_zdep(sys, include_z_dependence, ia_a_d_is_bta)

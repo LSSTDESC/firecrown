@@ -311,8 +311,10 @@ class TattAlignmentSystematic(WeakLensingSystematic):
     """
 
     def __init__(
-        self, sacc_tracer: None | str = None, include_z_dependence: bool = False,
-        ia_a_d_is_bta: bool = False
+        self,
+        sacc_tracer: None | str = None,
+        include_z_dependence: bool = False,
+        ia_a_d_is_bta: bool = False,
     ):
         """Create a TattAlignmentSystematic object, using the specified tracer name.
 
@@ -375,7 +377,8 @@ class TattAlignmentSystematic(WeakLensingSystematic):
                 float,
                 register_new_updatable_parameter(
                     value=(
-                        None if include_z_dependence
+                        None
+                        if include_z_dependence
                         else TATT_ALIGNMENT_DEFAULT_IA_ZPIV_D
                     ),
                     default_value=TATT_ALIGNMENT_DEFAULT_IA_ZPIV_D,
@@ -385,7 +388,8 @@ class TattAlignmentSystematic(WeakLensingSystematic):
                 float,
                 register_new_updatable_parameter(
                     value=(
-                        None if include_z_dependence
+                        None
+                        if include_z_dependence
                         else TATT_ALIGNMENT_DEFAULT_IA_ALPHAZ_D
                     ),
                     default_value=TATT_ALIGNMENT_DEFAULT_IA_ALPHAZ_D,
@@ -406,17 +410,17 @@ class TattAlignmentSystematic(WeakLensingSystematic):
             ccl_cosmo,
             z=z,
             a1=self.ia_a_1,
-            a1delta=self.ia_a_1 * self.ia_a_d if self.ia_a_d_is_bta else self.ia_a_d,
+            a1delta=self.ia_a_d,
             a2=self.ia_a_2,
             Om_m2_for_c2=False,
         )
 
         c_1 *= ((1.0 + z) / (1.0 + self.ia_zpiv_1)) ** self.ia_alphaz_1
         c_2 *= ((1.0 + z) / (1.0 + self.ia_zpiv_2)) ** self.ia_alphaz_2
-        if not self.ia_a_d_is_bta:
-            c_d *= ((1.0 + z) / (1.0 + self.ia_zpiv_d)) ** self.ia_alphaz_d
+        if self.ia_a_d_is_bta:
+            c_d = c_1 * self.ia_a_d
         else:
-            c_d *= ((1.0 + z) / (1.0 + self.ia_zpiv_1)) ** self.ia_alphaz_1
+            c_d *= ((1.0 + z) / (1.0 + self.ia_zpiv_d)) ** self.ia_alphaz_d
 
         return replace(
             tracer_arg,

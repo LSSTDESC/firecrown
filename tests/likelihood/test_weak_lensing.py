@@ -220,6 +220,38 @@ def test_tatt_alignment_systematic_apply(
     assert len(result.ia_pt_c_2) == 2
 
 
+def test_tatt_alignment_systematic_bta(
+    tools_with_vanilla_cosmology: ModelingTools,
+    sample_tracer_args: wl.WeakLensingArgs,
+) -> None:
+    """Test that the b_TA parameterization equals the standard one."""
+    a_1, b_ta, zpiv_1, alphaz_1 = 1.3, 0.7, 0.4, 1.5
+    params = {
+        "ia_a_1": a_1,
+        "ia_a_2": 0.5,
+        "ia_zpiv_1": zpiv_1,
+        "ia_alphaz_1": alphaz_1,
+        "ia_zpiv_2": 0.3,
+        "ia_alphaz_2": -0.5,
+    }
+    bta = wl.TattAlignmentSystematic(include_z_dependence=True, ia_a_d_is_bta=True)
+    bta.update(ParamsMap(params | {"ia_a_d": b_ta}))
+    ref = wl.TattAlignmentSystematic(include_z_dependence=True)
+    ref.update(
+        ParamsMap(
+            params
+            | {"ia_a_d": b_ta * a_1, "ia_zpiv_d": zpiv_1, "ia_alphaz_d": alphaz_1}
+        )
+    )
+
+    result = bta.apply(tools_with_vanilla_cosmology, sample_tracer_args)
+    expected = ref.apply(tools_with_vanilla_cosmology, sample_tracer_args)
+    for name in ["ia_pt_c_1", "ia_pt_c_d", "ia_pt_c_2"]:
+        np.testing.assert_allclose(
+            getattr(result, name), getattr(expected, name), rtol=1e-14
+        )
+
+
 def test_hm_alignment_systematic_init() -> None:
     """Test HMAlignmentSystematic initialization - covers lines 326, 328, 331."""
     systematic = wl.HMAlignmentSystematic()
