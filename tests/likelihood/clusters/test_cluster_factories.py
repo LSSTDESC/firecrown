@@ -48,6 +48,7 @@ from firecrown.metadata_types import TwoPointCorrelationSpace
 from firecrown.modeling_tools import ModelingTools
 from firecrown.updatable import get_default_params_map
 from firecrown.utils import base_model_from_yaml, base_model_to_yaml
+from tests._types import SaccGalaxyHarmonicFixture
 
 PIVOT_LOG_MASS = 14.625862906
 PIVOT_REDSHIFT = 0.6
@@ -576,12 +577,12 @@ def test_build_cluster_likelihood(cluster_sacc_data: sacc.Sacc, tmp_path: Path) 
 
 
 def test_two_point_experiment_with_clusters(
-    sacc_galaxy_cells: tuple[sacc.Sacc, dict[str, Any], dict[str, Any]],
+    sacc_galaxy_cells: SaccGalaxyHarmonicFixture,
     cluster_sacc_data: sacc.Sacc,
     tmp_path: Path,
 ) -> None:
     """Cluster statistics join the two-point statistics of one likelihood."""
-    two_point_data, _, _ = sacc_galaxy_cells
+    two_point_data = sacc_galaxy_cells.sacc_data
     joint = two_point_data.copy()
     joint.covariance = None
     for tracer in cluster_sacc_data.tracers.values():
