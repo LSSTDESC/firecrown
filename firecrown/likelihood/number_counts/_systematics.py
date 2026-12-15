@@ -14,6 +14,7 @@ from firecrown.likelihood_base import (
     SourceGalaxyPhotoZShift,
     SourceGalaxyPhotoZShiftandStretch,
     SourceGalaxySelectField,
+    SourceGalaxySpecZStretch,
     SourceGalaxySystematic,
 )
 from firecrown.modeling_tools import ModelingTools
@@ -48,6 +49,10 @@ class PhotoZShift(SourceGalaxyPhotoZShift[NumberCountsArgs]):
 
 class PhotoZShiftandStretch(SourceGalaxyPhotoZShiftandStretch[NumberCountsArgs]):
     """Photo-z shift systematic."""
+
+
+class SpecZStretch(SourceGalaxySpecZStretch[NumberCountsArgs]):
+    """Spec-z stretch systematic."""
 
 
 class SelectField(SourceGalaxySelectField[NumberCountsArgs]):

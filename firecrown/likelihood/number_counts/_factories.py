@@ -14,6 +14,7 @@ from firecrown.likelihood.number_counts._systematics import (
     LinearBiasSystematic,
     MagnificationBiasSystematic,
     PTNonLinearBiasSystematic,
+    SpecZStretch,
 )
 from firecrown.likelihood_base import (
     PhotoZShiftandStretchFactory,
@@ -117,13 +118,33 @@ class ConstantMagnificationBiasSystematicFactory(BaseModel):
         raise ValueError("ConstantMagnificationBiasSystematic cannot be global.")
 
 
+class SpecZStretchFactory(BaseModel):
+    """Factory class for SpecZStretch objects."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: Annotated[
+        Literal["SpecZStretchFactory"],
+        Field(description="The type of the systematic."),
+    ] = "SpecZStretchFactory"
+
+    def create(self, bin_name: str) -> SpecZStretch:
+        """Create a SpecZStretch object with the given tracer name."""
+        return SpecZStretch(bin_name)
+
+    def create_global(self) -> SpecZStretch:
+        """Create a SpecZStretch object with the given tracer name."""
+        raise ValueError("SpecZStretch cannot be global.")
+
+
 NumberCountsSystematicFactory = Annotated[
     PhotoZShiftFactory
     | PhotoZShiftandStretchFactory
     | LinearBiasSystematicFactory
     | PTNonLinearBiasSystematicFactory
     | MagnificationBiasSystematicFactory
-    | ConstantMagnificationBiasSystematicFactory,
+    | ConstantMagnificationBiasSystematicFactory
+    | SpecZStretchFactory,
     Field(discriminator="type", union_mode="left_to_right"),
 ]
 

@@ -7,6 +7,7 @@ from firecrown.likelihood.number_counts._factories import (
     NumberCountsFactory,
     NumberCountsSystematicFactory,
     PTNonLinearBiasSystematicFactory,
+    SpecZStretchFactory,
 )
 from firecrown.likelihood.number_counts._source import NumberCounts
 from firecrown.likelihood.number_counts._systematics import (
@@ -17,6 +18,7 @@ from firecrown.likelihood.number_counts._systematics import (
     PhotoZShiftandStretch,
     PTNonLinearBiasSystematic,
     SelectField,
+    SpecZStretch,
 )
 
 # Re-export shared factories from base module
@@ -35,6 +37,7 @@ __all__ = [
     "PhotoZShiftandStretch",
     "PTNonLinearBiasSystematic",
     "SelectField",
+    "SpecZStretch",
     # Factories
     "ConstantMagnificationBiasSystematicFactory",
     "LinearBiasSystematicFactory",
@@ -44,4 +47,5 @@ __all__ = [
     "PhotoZShiftandStretchFactory",
     "PhotoZShiftFactory",
     "PTNonLinearBiasSystematicFactory",
+    "SpecZStretchFactory",
 ]
