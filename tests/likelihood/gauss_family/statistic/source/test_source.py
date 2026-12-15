@@ -5,7 +5,7 @@ Tests for the module firecrown.likelihood.statistic.source.
 # pylint: disable=too-many-locals
 
 import itertools as it
-from typing import Callable, List, Sequence
+from typing import Callable, List, Literal, Sequence
 
 import numpy as np
 import numpy.typing as npt
@@ -13,7 +13,9 @@ import pyccl
 import pytest
 import sacc
 from numpy.testing import assert_allclose
+from pydantic import ValidationError
 from scipy.interpolate import Akima1DInterpolator
+from scipy.stats import exponnorm
 
 import firecrown.likelihood.number_counts as nc
 import firecrown.likelihood.number_counts._factories as nc_factories
@@ -26,6 +28,8 @@ from firecrown.likelihood._source import (
     Tracer,
     dndz_shift_and_stretch_active,
     dndz_shift_and_stretch_passive,
+    dndz_stretch_fog_gaussian,
+    dndz_stretch_fog_lorentzian,
 )
 from firecrown.likelihood.number_counts._args import NumberCountsArgs
 from firecrown.likelihood.weak_lensing import WeakLensingArgs
@@ -44,6 +48,8 @@ from tests._types import SaccGalaxyHarmonicFixture
         nc_factories.PTNonLinearBiasSystematicFactory(),
         nc_factories.MagnificationBiasSystematicFactory(),
         nc_factories.ConstantMagnificationBiasSystematicFactory(),
+        nc_factories.SpecZStretchFactory(),
+        nc_factories.SpecZStretchFactory(kernel="lorentzian"),
     ],
     ids=[
         "PhotoZShiftFactory",
@@ -52,6 +58,8 @@ from tests._types import SaccGalaxyHarmonicFixture
         "PTNonLinearBiasSystematicFactory",
         "MagnificationBiasSystematicFactory",
         "ConstantMagnificationBiasSystematicFactory",
+        "SpecZStretchFactory_gaussian",
+        "SpecZStretchFactory_lorentzian",
     ],
 )
 def fixture_nc_sys_factory(
@@ -451,6 +459,19 @@ def test_nc_photozshiftandstretchfactory_no_globals() -> None:
         _ = factory.create_global()
 
 
+def test_nc_speczstretchfactory_no_globals() -> None:
+    factory = nc_factories.SpecZStretchFactory()
+    with pytest.raises(ValueError, match="SpecZStretch cannot be global"):
+        _ = factory.create_global()
+
+
+def test_nc_speczstretchfactory_unknown_kernel() -> None:
+    with pytest.raises(ValidationError, match="kernel"):
+        _ = nc.NumberCountsFactory.model_validate(
+            {"per_bin_systematics": [{"type": "SpecZStretchFactory", "kernel": "top"}]}
+        )
+
+
 def test_nc_linearbiassystematicfactory_no_globals() -> None:
     factory = nc_factories.LinearBiasSystematicFactory()
     with pytest.raises(ValueError, match="LinearBiasSystematic cannot be global"):
@@ -674,6 +695,146 @@ def test_photoz_shift_stretch(
 
     assert_allclose(mod_z, mod_tracer_args.z)
     assert_allclose(mod_dndz, mod_tracer_args.dndz)
+
+
+FOG_Z_MEAN = 0.5
+FOG_WIDTH = 0.03
+
+FogTransform = Callable[
+    [npt.NDArray[np.float64], npt.NDArray[np.float64], float],
+    tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]],
+]
+
+
+def _gaussian_dndz(z: npt.NDArray[np.float64], width: float) -> npt.NDArray[np.float64]:
+    """Compute a normalized Gaussian dndz centered on FOG_Z_MEAN."""
+    x = (z - FOG_Z_MEAN) / width
+    return np.exp(-0.5 * x**2) / (np.sqrt(2.0 * np.pi) * width)
+
+
+def _fog_gaussian_exact(
+    z: npt.NDArray[np.float64], sigma_s: float
+) -> npt.NDArray[np.float64]:
+    """Compute the Gaussian dndz convolved with the Gaussian kernel."""
+    return _gaussian_dndz(z, np.hypot(FOG_WIDTH, sigma_s))
+
+
+def _fog_lorentzian_exact(
+    z: npt.NDArray[np.float64], sigma_s: float
+) -> npt.NDArray[np.float64]:
+    """Compute the Gaussian dndz convolved with the exponential kernel."""
+    shape = sigma_s / (np.sqrt(2.0) * FOG_WIDTH)
+    x = z - FOG_Z_MEAN
+    return 0.5 * (
+        exponnorm.pdf(x, shape, scale=FOG_WIDTH)
+        + exponnorm.pdf(-x, shape, scale=FOG_WIDTH)
+    )
+
+
+FOG_TRANSFORMS = pytest.mark.parametrize(
+    "transform,exact",
+    [
+        (dndz_stretch_fog_gaussian, _fog_gaussian_exact),
+        (dndz_stretch_fog_lorentzian, _fog_lorentzian_exact),
+    ],
+    ids=["gaussian", "lorentzian"],
+)
+
+
+@FOG_TRANSFORMS
+@pytest.mark.parametrize("sigma_v", [300.0, 3000.0])
+@pytest.mark.parametrize("amplitude", [1.0, 10.0])
+@pytest.mark.parametrize(
+    "z",
+    [
+        np.linspace(0.2, 0.8, 1000),
+        np.linspace(0.2, 0.8, 1001),
+        np.geomspace(0.2, 0.8, 1000),
+    ],
+    ids=["even", "odd", "logarithmic"],
+)
+def test_dndz_stretch_fog(
+    transform: FogTransform,
+    exact: Callable[[npt.NDArray[np.float64], float], npt.NDArray[np.float64]],
+    sigma_v: float,
+    amplitude: float,
+    z: npt.NDArray[np.float64],
+) -> None:
+    """Compare with the exact convolution, for any grid and normalization."""
+    sigma_s = (1.0 + FOG_Z_MEAN) * sigma_v / 299792.458
+    z_new, dndz_new = transform(z, amplitude * _gaussian_dndz(z, FOG_WIDTH), sigma_v)
+
+    assert_allclose(z_new, z)
+    expected = amplitude * exact(z, sigma_s)
+    assert_allclose(dndz_new, expected, rtol=0.0, atol=1.0e-4 * expected.max())
+
+
+@FOG_TRANSFORMS
+def test_dndz_stretch_fog_coarse_grid(
+    transform: FogTransform,
+    exact: Callable[[npt.NDArray[np.float64], float], npt.NDArray[np.float64]],
+) -> None:
+    """Check the change of the dndz when sigma_s is smaller than the grid step."""
+    z = np.linspace(0.0, 1.0, 100)
+    sigma_v = 300.0
+    sigma_s = (1.0 + FOG_Z_MEAN) * sigma_v / 299792.458
+    assert sigma_s < 0.2 * (z[1] - z[0])
+
+    dndz = _gaussian_dndz(z, FOG_WIDTH)
+    _, dndz_new = transform(z, dndz, sigma_v)
+
+    def variance(values: npt.NDArray[np.float64]) -> float:
+        return np.average((z - np.average(z, weights=values)) ** 2, weights=values)
+
+    added_variance = variance(dndz_new) - variance(dndz)
+    expected = variance(exact(z, sigma_s)) - variance(dndz)
+    assert_allclose(added_variance, expected, rtol=0.15)
+
+
+@FOG_TRANSFORMS
+def test_dndz_stretch_fog_limits(transform: FogTransform, exact: object) -> None:
+    """Check a zero and a negative velocity dispersion."""
+    del exact
+    z = np.linspace(0.2, 0.8, 100)
+    dndz = _gaussian_dndz(z, FOG_WIDTH)
+
+    z_new, dndz_new = transform(z, dndz, 0.0)
+    assert_allclose(z_new, z)
+    assert_allclose(dndz_new, dndz)
+
+    with pytest.raises(ValueError, match="sigma_v must not be negative"):
+        transform(z, dndz, -1.0)
+
+
+@pytest.mark.parametrize(
+    "kernel,transform",
+    [
+        ("gaussian", dndz_stretch_fog_gaussian),
+        ("lorentzian", dndz_stretch_fog_lorentzian),
+    ],
+)
+def test_nc_speczstretch_systematic(
+    tools_with_vanilla_cosmology: ModelingTools,
+    kernel: Literal["gaussian", "lorentzian"],
+    transform: FogTransform,
+) -> None:
+    systematic = nc_factories.SpecZStretchFactory(kernel=kernel).create("lens0")
+    assert isinstance(systematic, nc.SpecZStretch)
+    assert get_default_params(systematic) == {"lens0_sigma_v": 0.0}
+
+    z = np.linspace(0.2, 0.8, 100)
+    tracer_args = NumberCountsArgs(z=z, dndz=_gaussian_dndz(z, FOG_WIDTH))
+    systematic.update(ParamsMap({"lens0_sigma_v": 3000.0}))
+    new_tracer_args = systematic.apply(tools_with_vanilla_cosmology, tracer_args)
+
+    expected_z, expected_dndz = transform(z, tracer_args.dndz, 3000.0)
+    assert_allclose(new_tracer_args.z, expected_z)
+    assert_allclose(new_tracer_args.dndz, expected_dndz)
+
+
+def test_nc_speczstretch_unknown_kernel() -> None:
+    with pytest.raises(ValueError, match="Unknown Fingers-of-God kernel: top"):
+        _ = nc.SpecZStretch("lens0", kernel="top")  # type: ignore[arg-type]
 
 
 def _check_tatt_alignment_systematic_zdep(
