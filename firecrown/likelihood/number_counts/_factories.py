@@ -18,6 +18,7 @@ from firecrown.likelihood.number_counts._systematics import (
 from firecrown.likelihood_base import (
     PhotoZShiftandStretchFactory,
     PhotoZShiftFactory,
+    SourceGalaxySelectFieldFactory,
     SourceGalaxySystematic,
 )
 from firecrown.metadata_types import ProjectedField, TomographicBin, TypeSource
@@ -123,7 +124,8 @@ NumberCountsSystematicFactory = Annotated[
     | LinearBiasSystematicFactory
     | PTNonLinearBiasSystematicFactory
     | MagnificationBiasSystematicFactory
-    | ConstantMagnificationBiasSystematicFactory,
+    | ConstantMagnificationBiasSystematicFactory
+    | SourceGalaxySelectFieldFactory,
     Field(discriminator="type", union_mode="left_to_right"),
 ]
 
@@ -133,11 +135,13 @@ def _as_number_counts_systematic(
 ) -> SourceGalaxySystematic[NumberCountsArgs]:
     """Bind a systematic created by a domain-agnostic factory to NumberCountsArgs.
 
-    PhotoZShiftFactory and PhotoZShiftandStretchFactory are shared (defined once in
+    PhotoZShiftFactory, PhotoZShiftandStretchFactory, and
+    SourceGalaxySelectFieldFactory are shared (defined once in
     ``firecrown.likelihood_base``) and build systematics generically over the common
-    ``SourceGalaxyArgs`` base. Their ``apply()`` only reads/replaces the ``z`` and
-    ``dndz`` fields declared on that base via ``dataclasses.replace``, which
-    preserves the caller's concrete args subtype, so treating the result as
+    ``SourceGalaxyArgs`` base. Their ``apply()`` only reads/replaces the ``z``,
+    ``dndz``, and ``field`` fields declared on that base via
+    ``dataclasses.replace``, which preserves the caller's concrete args subtype, so
+    treating the result as
     ``SourceGalaxySystematic[NumberCountsArgs]`` is safe at runtime even though the
     generic is invariant. Systematics that are already NumberCountsArgs-specific
     (e.g. LinearBiasSystematic) pass through unchanged.
