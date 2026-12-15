@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .ONESHELL:
 
 .PHONY: help format lint typecheck test test-coverage test-example test-integration test-slow \
-	test-all clean clean-docs clean-coverage docs tutorials api-docs docs-build \
+	test-all clean clean-docs clean-coverage clean-build clean-cache docs tutorials api-docs docs-build \
 	lint-black lint-flake8 lint-pylint lint-pylint-firecrown lint-pylint-plugins \
 	lint-pylint-tests lint-pylint-tools lint-mypy pre-commit install all-checks \
 	test-updatable test-utils test-parameters test-modeling-tools \
@@ -74,14 +74,6 @@ UNIT_COVERAGE_FILES := $(UNIT_COVERAGE_UPDATABLE) \
 	$(UNIT_COVERAGE_MODELS_CLUSTER) \
 	$(UNIT_COVERAGE_MODELS_TWO_POINT)
 
-# Patterns to preserve during 'make clean'
-CLEAN_EXCLUDES := --exclude=.venv \
-                  --exclude=venv \
-                  --exclude=env \
-                  --exclude=.env \
-                  --exclude=.vscode \
-                  --exclude=.agent \
-                  --exclude=.amazonq
 AUTOAPI_BUILD_DIR := $(DOCS_DIR)/autoapi
 # Tutorial configuration
 TUTORIAL_OUTPUT_DIR := $(DOCS_DIR)/_static
@@ -138,7 +130,7 @@ help:  ## Show common developer targets
 	@echo ""
 	@echo "Other useful targets:"
 	@echo "  make help-all        - Show all available targets"
-	@echo "  make clean           - Remove all generated files"
+	@echo "  make clean           - Remove the documented build, coverage, docs, and cache outputs"
 	@echo ""
 
 help-all:  ## Show this help message
@@ -367,8 +359,9 @@ docs-generate-symbol-map:  ## Generate the firecrown symbol-to-URL map for docum
 # is unsafe because multiple Quarto processes compete for shared assets in 'site_libs',
 # leading to race conditions and "No such file or directory" errors.
 # We build the entire project in a single Quarto process for safety and reliability.
+# Each page renders the formats in its front matter (cookbook recipes add ipynb).
 tutorials: docs-generate-symbol-map ## Render all tutorials with quarto (safe sequential build)
-	quarto render $(TUTORIAL_DIR) --output-dir=$(CURDIR)/$(TUTORIAL_OUTPUT_DIR) --to html --metadata "firecrown-version=$(FIRECROWN_VERSION)" --metadata "quarto-filters=[$(TUTORIAL_DIR)/version_filter.lua,$(TUTORIAL_DIR)/link_symbols.lua]"
+	quarto render $(TUTORIAL_DIR) --output-dir=$(CURDIR)/$(TUTORIAL_OUTPUT_DIR) --metadata "firecrown-version=$(FIRECROWN_VERSION)" --metadata "quarto-filters=[$(TUTORIAL_DIR)/version_filter.lua,$(TUTORIAL_DIR)/link_symbols.lua]"
 	@echo "✅ All tutorials rendered"
 
 api-docs: tutorials ## Build API documentation with Sphinx
@@ -383,11 +376,13 @@ docs-verify: docs-code-check docs-symbol-check docs-linkcheck docs-rtd-check ## 
 docs-code-check: tutorials ## Check Python code blocks in .qmd files
 	@echo "Checking tutorial code blocks for syntax errors..."
 	@$(PYTHON) $(FIRECROWN_PKG_DIR)/fctools/code_block_checker.py $(TUTORIAL_DIR) || (echo "❌ docs-code-check failed" && exit 1)
+	@$(PYTHON) $(FIRECROWN_PKG_DIR)/fctools/code_block_checker.py $(TUTORIAL_DIR)/cookbook || (echo "❌ docs-code-check failed" && exit 1)
 	@echo "✅ docs-code-check passed"
 
 docs-symbol-check: tutorials docs-generate-symbol-map ## Validate symbol references in .qmd files
 	@echo "Validating Firecrown symbol references in tutorials..."
 	@$(PYTHON) $(FIRECROWN_PKG_DIR)/fctools/symbol_reference_checker.py $(TUTORIAL_DIR) $(TUTORIAL_OUTPUT_DIR)/symbol_map.json --external-symbols-file $(TUTORIAL_DIR)/external_symbols.txt || (echo "❌ docs-symbol-check failed" && exit 1)
+	@$(PYTHON) $(FIRECROWN_PKG_DIR)/fctools/symbol_reference_checker.py $(TUTORIAL_DIR)/cookbook $(TUTORIAL_OUTPUT_DIR)/symbol_map.json --external-symbols-file $(TUTORIAL_DIR)/external_symbols.txt || (echo "❌ docs-symbol-check failed" && exit 1)
 	@echo "✅ docs-symbol-check passed"
 
 docs-linkcheck: docs-build ## Check documentation for broken links
@@ -396,24 +391,42 @@ docs-linkcheck: docs-build ## Check documentation for broken links
 	@echo "✅ docs-linkcheck passed"
 
 docs-rtd-check: tutorials  ## Verify subtitle placeholders are resolved
-	@if grep -r "?env:FIRECROWN_VERSION" $(TUTORIAL_OUTPUT_DIR)/*.html; then \
+	@if grep -r "?env:FIRECROWN_VERSION" $(TUTORIAL_OUTPUT_DIR)/*.html $(TUTORIAL_OUTPUT_DIR)/cookbook/*.html; then \
 		echo "❌ Unresolved version placeholders found in tutorial HTML"; exit 1; \
 	fi
 	@echo "✅ No unresolved version placeholders"
 
 ##@ Cleaning
 
+ifneq ($(filter clean clean-docs,$(MAKECMDGOALS)),)
+clean-cache: | clean-docs
+endif
+
 clean-coverage:  ## Remove coverage reports
-	git clean -fdX $(CLEAN_EXCLUDES) -- coverage.json coverage.xml .coverage .coverage.* $(HTMLCOV_DIR)
+	rm -f -- .coverage .coverage.* coverage.xml coverage.json coverage_*.json
+	rm -rf -- htmlcov htmlcov_* covdata
 
 clean-docs:  ## Remove built documentation
-	git clean -fdX $(CLEAN_EXCLUDES) -- $(DOCS_BUILD_DIR) $(TUTORIAL_OUTPUT_DIR) $(AUTOAPI_BUILD_DIR) $(TUTORIAL_DIR)/.quarto $(TUTORIAL_DIR)/_site
+	rm -f -- docs/warnings.txt
+	rm -rf -- docs/_build docs/_static docs/autoapi tutorial/.quarto tutorial/_site
 
 clean-build:  ## Remove build artifacts
-	git clean -fdX $(CLEAN_EXCLUDES) -- build/ dist/ *.egg-info/ firecrown/fctools/__pycache__ tests/__pycache__
+	rm -rf -- build dist firecrown.egg-info
 
-clean:  ## Remove all generated files (using .gitignore as truth)
-	git clean -fdX $(CLEAN_EXCLUDES)
+clean-cache:  ## Remove test, lint, and Python bytecode caches
+	rm -rf -- .pytest_cache .mypy_cache .ruff_cache .hypothesis __pycache__
+	@for root in firecrown tests tools pylint_plugins docs tutorial .github/scripts; do
+		if [[ -d "$$root" && ! -L "$$root" ]]; then
+			find "$$root" -type d \( \
+				\( -name '.*' -o -name env -o -name venv -o -name ENV \
+					-o -exec test -f '{}/pyvenv.cfg' \; \
+					-o -exec test -d '{}/conda-meta' \; \) -prune \
+				-o \( -name __pycache__ -prune -exec rm -rf -- {} + \) \
+			\)
+		fi
+	done
+
+clean: clean-coverage clean-docs clean-build clean-cache  ## Remove documented generated outputs
 
 ##@ Pre-commit
 
@@ -739,6 +752,5 @@ unit-tests-core:  ## Internal target for core tests with coverage
 	# serially below: its tests build full CAMB models via cobaya.model.get_model().
 	$(PYTEST) -vv --cov firecrown --cov tools --cov-append --cov-report xml --cov-branch -n auto \
 		--ignore tests/connector/cobaya
-	# Avoid UCX probing unsupported UD transport on GitHub runners' MANA devices.
-	UCX_TLS=tcp,sm,self $(PYTEST) -vv -s --cov firecrown --cov tools --cov-append --cov-report xml --cov-branch \
+	$(PYTEST) -vv -s --cov firecrown --cov tools --cov-append --cov-report xml --cov-branch \
 		tests/connector/cobaya

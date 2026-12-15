@@ -1,5 +1,7 @@
 [build-system]
-requires = ["setuptools", "setuptools-scm"]
+# setuptools-scm 10.3.4 / vcs-versioning 2.6.0 deadlocks in git check-attr
+# on macOS. Keep setuptools-scm below version 10 until an upstream fix is verified.
+requires = ["setuptools", "setuptools-scm<10"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -14,11 +16,11 @@ dependencies = [
     "camb<2.0",
     "clmm",
     "cobaya",
-    "cosmosis>=3.0,<3.26",
+    "cosmosis>=3.0",
     "isitgr",
     "lsstdesc-crow",
     "matplotlib",
-    "numcosmo_py>=0.28,<1.0",
+    "numcosmo_py>=0.30,<1.0",
     "numpy>=2.0,<2.4",
     "pyccl>=2.8.0",
     "pydantic",
@@ -48,6 +50,9 @@ readme = { file = "README.md", content-type = "text/markdown" }
 
 [project.urls]
 Homepage = "https://github.com/LSSTDESC/firecrown"
+Documentation = "https://firecrown.readthedocs.io/en/latest/"
+Tutorials = "https://firecrown.readthedocs.io/en/latest/_static/index.html"
+Cookbook = "https://firecrown.readthedocs.io/en/latest/_static/cookbook/index.html"
 
 [tool.setuptools.packages.find]
 include = ["firecrown*"]
