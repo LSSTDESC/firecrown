@@ -1,18 +1,20 @@
 """Test for TwoPoint calculate_pk."""
 
 from typing import Tuple
+
 import pyccl
 import sacc
 
-from firecrown.updatable import get_default_params_map
+import firecrown.generators._two_point as gen
+from firecrown.likelihood._two_point import TwoPoint
 from firecrown.likelihood.number_counts import NumberCounts
 from firecrown.likelihood.number_counts._systematics import (
     PTNonLinearBiasSystematic,
 )
-from firecrown.likelihood._two_point import TwoPoint
-from firecrown.models.two_point import calculate_pk
 from firecrown.modeling_tools import ModelingTools
-import firecrown.generators._two_point as gen
+from firecrown.models.two_point import calculate_pk
+from firecrown.updatable import get_default_params_map
+from tests._types import SaccRealCrossBinFixture
 
 
 def make_twopoint_with_optional_systematics(
@@ -75,11 +77,17 @@ def make_twopoint_with_optional_systematics(
     return a, b, statistic, tools
 
 
-def test_calculate_pk(sacc_galaxy_xis_lens0_lens1):
+def test_calculate_pk(
+    sacc_galaxy_xis_lens0_lens1: SaccRealCrossBinFixture,
+) -> None:
+    """Preserve power-spectrum symmetry when only one source has PT systematics.
+
+    :param sacc_galaxy_xis_lens0_lens1: Lens-lens real SACC data and expectations.
+    """
     # Set up a TwoPoint object in which the first source has a PT systematic
     # and the second source doe not have a PT systematic.
 
-    sacc_data, _, _, _ = sacc_galaxy_xis_lens0_lens1
+    sacc_data = sacc_galaxy_xis_lens0_lens1.sacc_data
 
     a, b, _, tools = make_twopoint_with_optional_systematics(sacc_data, True, False)
 

@@ -4,24 +4,25 @@ Generates synthetic weak lensing cosmic shear data with realistic
 noise and covariance for testing and demonstration purposes.
 """
 
-from typing import Annotated, ClassVar, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated, ClassVar, Sequence
 
 import numpy as np
-import sacc
 import pyccl
+import sacc
 import typer
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
 from firecrown.likelihood import NamedParameters
+
 from ...utils import upper_triangle_indices
 from ..analysis import (
     AnalysisBuilder,
+    FrameworkCosmology,
     Model,
     Parameter,
-    FrameworkCosmology,
     copy_template,
 )
 from . import _cosmic_shear_template
@@ -122,7 +123,9 @@ class ExampleCosmicShear(AnalysisBuilder):
         ),
     ] = 0.25
 
-    def _setup_phase(self, progress, summary, _output_path):
+    def _setup_phase(
+        self, progress: Progress, summary: Table, _output_path: Path
+    ) -> tuple[pyccl.Cosmology, np.ndarray, np.ndarray]:
         """Setup phase of SACC generation."""
         task1 = progress.add_task("Setting up cosmology and coordinates...", total=None)
         cosmo = self.cosmology_analysis_spec().to_ccl_cosmology()
@@ -137,7 +140,13 @@ class ExampleCosmicShear(AnalysisBuilder):
 
         return cosmo, z_range, ell_range
 
-    def _tracer_phase(self, progress, summary, cosmo, z_range):
+    def _tracer_phase(
+        self,
+        progress: Progress,
+        summary: Table,
+        cosmo: pyccl.Cosmology,
+        z_range: np.ndarray,
+    ) -> tuple[sacc.Sacc, np.ndarray, list[pyccl.WeakLensingTracer]]:
         """Tracer generation phase."""
         task2 = progress.add_task("Creating tomographic tracers...", total=None)
         np.random.seed(self.seed)
@@ -151,7 +160,15 @@ class ExampleCosmicShear(AnalysisBuilder):
 
         return sacc_data, bin_centers, tracers
 
-    def _spectra_phase(self, progress, summary, sacc_data, cosmo, tracers, ell_range):
+    def _spectra_phase(
+        self,
+        progress: Progress,
+        summary: Table,
+        sacc_data: sacc.Sacc,
+        cosmo: pyccl.Cosmology,
+        tracers: list[pyccl.WeakLensingTracer],
+        ell_range: np.ndarray,
+    ) -> list[np.ndarray]:
         """Power spectra computation phase."""
         task3 = progress.add_task("Computing power spectra...", total=None)
         theory_cls = self._generate_power_spectra(sacc_data, cosmo, tracers, ell_range)
@@ -161,7 +178,13 @@ class ExampleCosmicShear(AnalysisBuilder):
         progress.update(task3, completed=True)
         return theory_cls
 
-    def _covariance_phase(self, progress, summary, sacc_data, theory_cls):
+    def _covariance_phase(
+        self,
+        progress: Progress,
+        summary: Table,
+        sacc_data: sacc.Sacc,
+        theory_cls: list[np.ndarray],
+    ) -> None:
         """Covariance matrix generation phase."""
         task4 = progress.add_task("Adding covariance matrix...", total=None)
         summary.add_section()
@@ -170,7 +193,9 @@ class ExampleCosmicShear(AnalysisBuilder):
         self._add_covariance_matrix(sacc_data, theory_cls)
         progress.update(task4, completed=True)
 
-    def _save_phase(self, progress, sacc_data, output_path):
+    def _save_phase(
+        self, progress: Progress, sacc_data: sacc.Sacc, output_path: Path
+    ) -> Path:
         """Save SACC file phase."""
         sacc_full_file = output_path / f"{self.prefix}.sacc"
         task5 = progress.add_task("Saving SACC file...", total=None)
@@ -184,7 +209,7 @@ class ExampleCosmicShear(AnalysisBuilder):
         Creates SACC file with tomographic bins, power spectra, and covariance.
 
         :param output_path: Output directory
-        :return: Path to generated SACC file
+        :returns: Path to generated SACC file
         """
         summary = Table(
             title="Cosmic Shear Example", border_style="blue", show_header=False
@@ -236,7 +261,7 @@ class ExampleCosmicShear(AnalysisBuilder):
         Sets up the redshift range for n(z) distributions and the multipole
         range for power spectrum calculations.
 
-        :return: Tuple of (z_range, ell_range) arrays for sampling
+        :returns: Tuple of (z_range, ell_range) arrays for sampling
         """
         z_range = np.linspace(0, self.z_max, self.n_z_points) + 0.05
         ell_range = np.logspace(
@@ -304,7 +329,7 @@ class ExampleCosmicShear(AnalysisBuilder):
         :param sacc_data: SACC data object to populate with tracer metadata
         :param cosmo: CCL cosmology object for tracer calculations
         :param z_range: Redshift sampling array
-        :return: List of CCL WeakLensingTracer objects for theory calculations
+        :returns: List of CCL WeakLensingTracer objects for theory calculations
         """
         tracers = []
         # Distribute bin centers evenly across redshift range
@@ -339,7 +364,7 @@ class ExampleCosmicShear(AnalysisBuilder):
         :param cosmo: CCL cosmology for theoretical predictions
         :param tracers: List of weak lensing tracers for each redshift bin
         :param ell_range: Multipole sampling array
-        :return: List of noise-free theoretical power spectra for covariance
+        :returns: List of noise-free theoretical power spectra for covariance
         """
         theory_cls = []
 
@@ -380,7 +405,7 @@ class ExampleCosmicShear(AnalysisBuilder):
 
         :param output_path: Output directory
         :param _sacc: SACC file path (unused)
-        :return: Path to factory file
+        :returns: Path to factory file
         """
         output_file = output_path / f"{self.prefix}_factory.py"
         copy_template(_cosmic_shear_template, output_file)
@@ -395,7 +420,7 @@ class ExampleCosmicShear(AnalysisBuilder):
     def get_models(self) -> list[Model]:
         """Define photo-z shift parameters for each tomographic bin.
 
-        :return: Model with delta_z parameters for all bins
+        :returns: Model with delta_z parameters for all bins
         """
         parameters: list[tuple[str, str, float, float, float, bool]] = [
             (
@@ -416,7 +441,7 @@ class ExampleCosmicShear(AnalysisBuilder):
             )
         ]
 
-    def required_cosmology(self):
+    def required_cosmology(self) -> FrameworkCosmology:
         """Return cosmology requirement level."""
         return FrameworkCosmology.NONLINEAR
 

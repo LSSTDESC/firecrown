@@ -10,7 +10,7 @@ import numpy as np
 import numpy.typing as npt
 
 
-class DataVector(npt.NDArray[np.float64]):
+class DataVector(np.ndarray):
     """Wrapper for a np.ndarray that represents some observed data values."""
 
     @classmethod
@@ -18,7 +18,7 @@ class DataVector(npt.NDArray[np.float64]):
         """Create a DataVector that wraps a copy of the given array vals.
 
         :param vals: the array to be copied and wrapped
-        :return: a new DataVector
+        :returns: a new DataVector
         """
         return vals.view(cls)
 
@@ -27,13 +27,13 @@ class DataVector(npt.NDArray[np.float64]):
         """Create a DataVector from the given list of floats.
 
         :param vals: the list of floats
-        :return: a new DataVector
+        :returns: a new DataVector
         """
         array = np.array(vals)
         return cls.create(array)
 
 
-class TheoryVector(npt.NDArray[np.float64]):
+class TheoryVector(np.ndarray):
     """Wrapper for an np.ndarray that represents a prediction by some theory."""
 
     @classmethod
@@ -41,7 +41,7 @@ class TheoryVector(npt.NDArray[np.float64]):
         """Create a TheoryVector that wraps a copy of the given array vals.
 
         :param vals: the array to be copied and wrapped
-        :return: a new TheoryVector
+        :returns: a new TheoryVector
         """
         return vals.view(cls)
 
@@ -50,7 +50,7 @@ class TheoryVector(npt.NDArray[np.float64]):
         """Create a TheoryVector from the given list of floats.
 
         :param vals: the list of floats
-        :return: a new TheoryVector
+        :returns: a new TheoryVector
         """
         array = np.array(vals)
         return cls.create(array)

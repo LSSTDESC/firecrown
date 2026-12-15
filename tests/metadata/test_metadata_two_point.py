@@ -2,44 +2,54 @@
 Tests for the module firecrown.metadata_types and firecrown.metadata_functions.
 """
 
+import dataclasses
+
+import numpy as np
 import pytest
 import sacc
-import numpy as np
 from numpy.testing import assert_array_equal
-from firecrown.metadata_types import (
-    ALL_MEASUREMENTS,
-    Clusters,
-    CMB,
-    Galaxies,
-    InferredGalaxyZDist,
-    TracerNames,
-    TwoPointHarmonic,
-    TwoPointXY,
-    TwoPointReal,
-)
-from firecrown.metadata_functions import (
-    make_two_point_xy,
-    extract_all_real_metadata_indices,
-    extract_all_harmonic_metadata_indices,
-)
-from firecrown.metadata_types._sacc_type_string import (
-    _type_to_sacc_string_harmonic as harmonic,
-    _type_to_sacc_string_real as real,
-)
+
 from firecrown.data_types import TwoPointMeasurement
+from firecrown.likelihood._cmb import CMBConvergenceFactory
 from firecrown.likelihood._source import SourceGalaxy
 from firecrown.likelihood._two_point import (
     TwoPoint,
-    TwoPointFactory,
     TwoPointCorrelationSpace,
+    TwoPointFactory,
 )
-from firecrown.likelihood._cmb import CMBConvergenceFactory
-from firecrown.likelihood._weak_lensing import WeakLensingFactory
 from firecrown.likelihood.number_counts import NumberCountsFactory
+from firecrown.likelihood.weak_lensing import WeakLensingFactory
+from firecrown.metadata_functions import (
+    extract_all_harmonic_metadata_indices,
+    extract_all_real_metadata_indices,
+    make_two_point_xy,
+)
+from firecrown.metadata_types import (
+    ALL_MEASUREMENTS,
+    CMB,
+    CMBLensing,
+    Clusters,
+    Galaxies,
+    Measurement,
+    ProjectedField,
+    TomographicBin,
+    TracerNames,
+    TwoPointHarmonic,
+    TwoPointReal,
+    TwoPointXY,
+    TypeSource,
+)
+from firecrown.metadata_types._sacc_type_string import (
+    _type_to_sacc_string_harmonic as harmonic,
+)
+from firecrown.metadata_types._sacc_type_string import (
+    _type_to_sacc_string_real as real,
+)
+from tests._types import SaccHarmonicCrossBinFixture, SaccRealCrossBinFixture
 
 
-def test_inferred_galaxy_z_dist():
-    z_dist = InferredGalaxyZDist(
+def test_inferred_galaxy_z_dist() -> None:
+    z_dist = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -53,11 +63,11 @@ def test_inferred_galaxy_z_dist():
     assert z_dist.measurements == {Galaxies.COUNTS}
 
 
-def test_inferred_galaxy_z_dist_bad_shape():
+def test_inferred_galaxy_z_dist_bad_shape() -> None:
     with pytest.raises(
         ValueError, match="The z and dndz arrays should have the same shape."
     ):
-        InferredGalaxyZDist(
+        TomographicBin(
             bin_name="b_name1",
             z=np.linspace(0, 1, 100),
             dndz=np.ones(101),
@@ -65,9 +75,11 @@ def test_inferred_galaxy_z_dist_bad_shape():
         )
 
 
-def test_inferred_galaxy_z_dist_bad_type():
-    with pytest.raises(ValueError, match="The measurement should be a Measurement."):
-        InferredGalaxyZDist(
+def test_inferred_galaxy_z_dist_bad_type() -> None:
+    with pytest.raises(
+        ValueError, match="The measurement should be a Galaxies Measurement."
+    ):
+        TomographicBin(
             bin_name="b_name1",
             z=np.linspace(0, 1, 100),
             dndz=np.ones(100),
@@ -75,9 +87,9 @@ def test_inferred_galaxy_z_dist_bad_type():
         )
 
 
-def test_inferred_galaxy_z_dist_bad_name():
+def test_inferred_galaxy_z_dist_bad_name() -> None:
     with pytest.raises(ValueError, match="The bin_name should not be empty."):
-        InferredGalaxyZDist(
+        TomographicBin(
             bin_name="",
             z=np.linspace(0, 1, 100),
             dndz=np.ones(100),
@@ -85,14 +97,14 @@ def test_inferred_galaxy_z_dist_bad_name():
         )
 
 
-def test_two_point_xy_gal_gal():
-    x = InferredGalaxyZDist(
+def test_two_point_xy_gal_gal() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.COUNTS},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -107,14 +119,14 @@ def test_two_point_xy_gal_gal():
     assert xy.y_measurement == Galaxies.COUNTS
 
 
-def test_two_point_xy_gal_gal_invalid_x_measurement():
-    x = InferredGalaxyZDist(
+def test_two_point_xy_gal_gal_invalid_x_measurement() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -129,14 +141,14 @@ def test_two_point_xy_gal_gal_invalid_x_measurement():
         )
 
 
-def test_two_point_xy_gal_gal_invalid_y_measurement():
-    x = InferredGalaxyZDist(
+def test_two_point_xy_gal_gal_invalid_y_measurement() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.COUNTS},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -151,14 +163,13 @@ def test_two_point_xy_gal_gal_invalid_y_measurement():
         )
 
 
-def test_two_point_xy_cmb_gal():
-    x = InferredGalaxyZDist(
+def test_two_point_xy_cmb_gal() -> None:
+    x = CMBLensing(
         bin_name="b_name1",
-        z=np.linspace(0, 1, 100),
-        dndz=np.ones(100),
+        z_lss=1100.0,
         measurements={CMB.CONVERGENCE},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -173,14 +184,14 @@ def test_two_point_xy_cmb_gal():
     assert xy.y_measurement == Galaxies.COUNTS
 
 
-def test_two_point_xy_invalid():
-    x = InferredGalaxyZDist(
+def test_two_point_xy_invalid() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -195,14 +206,18 @@ def test_two_point_xy_invalid():
         )
 
 
-def test_two_point_harmonic():
-    x = InferredGalaxyZDist(
+def test_two_point_xy_neq_other_type(harmonic_two_point_xy: TwoPointXY) -> None:
+    assert harmonic_two_point_xy != object()
+
+
+def test_two_point_harmonic() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.COUNTS},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -220,14 +235,14 @@ def test_two_point_harmonic():
     assert cells.n_observations() == 100
 
 
-def test_two_point_harmonic_invalid_ells():
-    x = InferredGalaxyZDist(
+def test_two_point_harmonic_invalid_ells() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.COUNTS},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -244,14 +259,14 @@ def test_two_point_harmonic_invalid_ells():
         TwoPointHarmonic(ells=ells, XY=xy)
 
 
-def test_two_point_harmonic_invalid_type():
-    x = InferredGalaxyZDist(
+def test_two_point_harmonic_invalid_type() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -268,7 +283,7 @@ def test_two_point_harmonic_invalid_type():
         TwoPointHarmonic(ells=ells, XY=xy)
 
 
-def test_two_point_cwindow(harmonic_two_point_xy: TwoPointXY):
+def test_two_point_cwindow(harmonic_two_point_xy: TwoPointXY) -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400).reshape(-1, 4)
     window_ells = np.array([0, 1, 2, 3], dtype=np.float64)
@@ -289,7 +304,7 @@ def test_two_point_cwindow(harmonic_two_point_xy: TwoPointXY):
 
 def test_two_point_cwindow_wrong_data_shape(
     harmonic_two_point_xy: TwoPointXY,
-):
+) -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400).reshape(-1, 4)
     window_ells = np.array([0, 1, 2, 3], dtype=np.float64)
@@ -315,7 +330,7 @@ def test_two_point_cwindow_wrong_data_shape(
         )
 
 
-def test_two_point_measurement_invalid_metadata():
+def test_two_point_measurement_invalid_metadata() -> None:
     data = (np.zeros(100) + 1.1).astype(np.float64)
     indices = np.arange(100)
     covariance_name = "cov"
@@ -331,7 +346,7 @@ def test_two_point_measurement_invalid_metadata():
         )
 
 
-def test_two_point_cwindow_stringify(harmonic_two_point_xy: TwoPointXY):
+def test_two_point_cwindow_stringify(harmonic_two_point_xy: TwoPointXY) -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400).reshape(-1, 4)
     window_ells = np.array([0, 1, 2, 3], dtype=np.float64)
@@ -345,18 +360,18 @@ def test_two_point_cwindow_stringify(harmonic_two_point_xy: TwoPointXY):
     )
 
 
-def test_two_point_cwindow_invalid():
+def test_two_point_cwindow_invalid() -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400).reshape(-1, 4)
     window_ells = np.array([0, 1, 2, 3], dtype=np.float64)
 
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -373,14 +388,14 @@ def test_two_point_cwindow_invalid():
         TwoPointHarmonic(XY=xy, ells=ells, window=weights, window_ells=window_ells)
 
 
-def test_two_point_cwindow_invalid_window():
-    x = InferredGalaxyZDist(
+def test_two_point_cwindow_invalid_window() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -398,17 +413,17 @@ def test_two_point_cwindow_invalid_window():
         )
 
 
-def test_two_point_cwindow_invalid_window_shape():
+def test_two_point_cwindow_invalid_window_shape() -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400, dtype=np.float64)
 
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -424,17 +439,17 @@ def test_two_point_cwindow_invalid_window_shape():
         TwoPointHarmonic(XY=xy, ells=ells, window=weights)
 
 
-def test_two_point_cwindow_window_ell_not_match():
+def test_two_point_cwindow_window_ell_not_match() -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400).reshape(-1, 4)
 
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -450,17 +465,17 @@ def test_two_point_cwindow_window_ell_not_match():
         TwoPointHarmonic(XY=xy, ells=ells[:10], window=weights)
 
 
-def test_two_point_cwindow_missing_window_ells():
+def test_two_point_cwindow_missing_window_ells() -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400).reshape(-1, 4)
 
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -476,17 +491,17 @@ def test_two_point_cwindow_missing_window_ells():
         TwoPointHarmonic(XY=xy, ells=ells, window=weights)
 
 
-def test_two_point_cwindow_window_ells_wrong_shape():
+def test_two_point_cwindow_window_ells_wrong_shape() -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400).reshape(-1, 4)
 
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -508,17 +523,17 @@ def test_two_point_cwindow_window_ells_wrong_shape():
         )
 
 
-def test_two_point_cwindow_window_ells_wrong_len():
+def test_two_point_cwindow_window_ells_wrong_len() -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     weights = np.ones(400).reshape(-1, 4)
 
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -540,16 +555,16 @@ def test_two_point_cwindow_window_ells_wrong_len():
         )
 
 
-def test_two_point_cwindow_no_window_with_window_ells():
+def test_two_point_cwindow_no_window_with_window_ells() -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
 
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -566,14 +581,14 @@ def test_two_point_cwindow_no_window_with_window_ells():
         TwoPointHarmonic(XY=xy, ells=ells, window_ells=np.linspace(0, 1, 9))
 
 
-def test_two_point_real():
-    x = InferredGalaxyZDist(
+def test_two_point_real() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.COUNTS},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -591,14 +606,14 @@ def test_two_point_real():
     assert two_point.n_observations() == 100
 
 
-def test_two_point_real_invalid():
-    x = InferredGalaxyZDist(
+def test_two_point_real_invalid() -> None:
+    x = TomographicBin(
         bin_name="b_name1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -615,49 +630,49 @@ def test_two_point_real_invalid():
         TwoPointReal(XY=xy, thetas=theta)
 
 
-def test_harmonic_type_string_invalid():
+def test_harmonic_type_string_invalid() -> None:
     with pytest.raises(
         ValueError, match="Harmonic-space correlation not supported for shear T."
     ):
         harmonic(Galaxies.SHEAR_T, Galaxies.COUNTS)
 
 
-def test_real_type_string_invalid():
+def test_real_type_string_invalid() -> None:
     with pytest.raises(
         ValueError, match="Real-space correlation not supported for shear E."
     ):
         real(Galaxies.SHEAR_E, Galaxies.COUNTS)
 
 
-def test_tracer_names_serialization():
+def test_tracer_names_serialization() -> None:
     tn = TracerNames("x", "y")
     s = tn.to_yaml()
     recovered = TracerNames.from_yaml(s)
     assert tn == recovered
 
 
-def test_measurement_serialization():
+def test_measurement_serialization() -> None:
     for t in ALL_MEASUREMENTS:
         s = t.to_yaml()
         recovered = type(t).from_yaml(s)
         assert t == recovered
 
 
-def test_inferred_galaxy_zdist_serialization(harmonic_bin_1: InferredGalaxyZDist):
+def test_inferred_galaxy_zdist_serialization(harmonic_bin_1: TomographicBin) -> None:
     s = harmonic_bin_1.to_yaml()
     # Take a look at how hideous the generated string
     # is.
-    recovered = InferredGalaxyZDist.from_yaml(s)
+    recovered = TomographicBin.from_yaml(s)
     assert harmonic_bin_1 == recovered
 
 
-def test_two_point_xy_str(harmonic_two_point_xy: TwoPointXY):
+def test_two_point_xy_str(harmonic_two_point_xy: TwoPointXY) -> None:
     assert str(harmonic_two_point_xy) == (
         f"({harmonic_two_point_xy.x.bin_name}, " f"{harmonic_two_point_xy.y.bin_name})"
     )
 
 
-def test_two_point_xy_serialization(harmonic_two_point_xy: TwoPointXY):
+def test_two_point_xy_serialization(harmonic_two_point_xy: TwoPointXY) -> None:
     s = harmonic_two_point_xy.to_yaml()
     # Take a look at how hideous the generated string
     # is.
@@ -666,13 +681,13 @@ def test_two_point_xy_serialization(harmonic_two_point_xy: TwoPointXY):
     assert str(harmonic_two_point_xy) == str(recovered)
 
 
-def test_two_point_harmonic_str(harmonic_two_point_xy: TwoPointXY):
+def test_two_point_harmonic_str(harmonic_two_point_xy: TwoPointXY) -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     cells = TwoPointHarmonic(ells=ells, XY=harmonic_two_point_xy)
     assert str(cells) == f"{str(harmonic_two_point_xy)}[{cells.get_sacc_name()}]"
 
 
-def test_two_point_harmonic_serialization(harmonic_two_point_xy: TwoPointXY):
+def test_two_point_harmonic_serialization(harmonic_two_point_xy: TwoPointXY) -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     cells = TwoPointHarmonic(ells=ells, XY=harmonic_two_point_xy)
     s = cells.to_yaml()
@@ -682,7 +697,7 @@ def test_two_point_harmonic_serialization(harmonic_two_point_xy: TwoPointXY):
     assert str(cells) == str(recovered)
 
 
-def test_two_point_harmonic_cmp_invalid(harmonic_two_point_xy: TwoPointXY):
+def test_two_point_harmonic_cmp_invalid(harmonic_two_point_xy: TwoPointXY) -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     cells = TwoPointHarmonic(ells=ells, XY=harmonic_two_point_xy)
     with pytest.raises(
@@ -692,7 +707,7 @@ def test_two_point_harmonic_cmp_invalid(harmonic_two_point_xy: TwoPointXY):
         _ = cells == "Im not a TwoPointHarmonic"
 
 
-def test_two_point_harmonic_ells_wrong_shape(harmonic_two_point_xy: TwoPointXY):
+def test_two_point_harmonic_ells_wrong_shape(harmonic_two_point_xy: TwoPointXY) -> None:
     ells = np.array(np.linspace(0, 100), dtype=np.int64).reshape(-1, 10)
     with pytest.raises(
         ValueError,
@@ -703,13 +718,13 @@ def test_two_point_harmonic_ells_wrong_shape(harmonic_two_point_xy: TwoPointXY):
 
 def test_two_point_harmonic_with_window_serialization(
     optimized_two_point_cwindow: TwoPointHarmonic,
-):
+) -> None:
     s = optimized_two_point_cwindow.to_yaml()
     recovered = TwoPointHarmonic.from_yaml(s)
     assert optimized_two_point_cwindow == recovered
 
 
-def test_two_point_real_serialization(optimized_real_two_point_xy: TwoPointXY):
+def test_two_point_real_serialization(optimized_real_two_point_xy: TwoPointXY) -> None:
     theta = np.array(np.linspace(0, 10, 10))
     xi_theta = TwoPointReal(XY=optimized_real_two_point_xy, thetas=theta)
     s = xi_theta.to_yaml()
@@ -719,7 +734,7 @@ def test_two_point_real_serialization(optimized_real_two_point_xy: TwoPointXY):
     assert str(xi_theta) == str(recovered)
 
 
-def test_two_point_real_cmp_invalid(optimized_real_two_point_xy: TwoPointXY):
+def test_two_point_real_cmp_invalid(optimized_real_two_point_xy: TwoPointXY) -> None:
     theta = np.array(np.linspace(0, 10, 10))
     xi_theta = TwoPointReal(XY=optimized_real_two_point_xy, thetas=theta)
     with pytest.raises(
@@ -729,7 +744,7 @@ def test_two_point_real_cmp_invalid(optimized_real_two_point_xy: TwoPointXY):
         _ = xi_theta == "Im not a TwoPointReal"
 
 
-def test_two_point_real_wrong_shape(optimized_real_two_point_xy: TwoPointXY):
+def test_two_point_real_wrong_shape(optimized_real_two_point_xy: TwoPointXY) -> None:
     theta = np.array(np.linspace(0, 10), dtype=np.float64).reshape(-1, 10)
     with pytest.raises(
         ValueError,
@@ -738,7 +753,9 @@ def test_two_point_real_wrong_shape(optimized_real_two_point_xy: TwoPointXY):
         TwoPointReal(XY=optimized_real_two_point_xy, thetas=theta)
 
 
-def test_two_point_from_metadata_cells(harmonic_two_point_xy, tp_factory):
+def test_two_point_from_metadata_cells(
+    harmonic_two_point_xy: TwoPointXY, tp_factory: TwoPointFactory
+) -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
     cells = TwoPointHarmonic(ells=ells, XY=harmonic_two_point_xy)
     two_point = TwoPoint.from_metadata([cells], tp_factory).pop()
@@ -749,6 +766,8 @@ def test_two_point_from_metadata_cells(harmonic_two_point_xy, tp_factory):
 
     assert isinstance(two_point.source0, SourceGalaxy)
     assert isinstance(two_point.source1, SourceGalaxy)
+    assert isinstance(harmonic_two_point_xy.x, TomographicBin)
+    assert isinstance(harmonic_two_point_xy.y, TomographicBin)
 
     assert_array_equal(two_point.source0.tracer_args.z, harmonic_two_point_xy.x.z)
     assert_array_equal(two_point.source1.tracer_args.z, harmonic_two_point_xy.y.z)
@@ -757,7 +776,9 @@ def test_two_point_from_metadata_cells(harmonic_two_point_xy, tp_factory):
     assert_array_equal(two_point.source1.tracer_args.dndz, harmonic_two_point_xy.y.dndz)
 
 
-def test_two_point_from_metadata_cwindow(two_point_cwindow, tp_factory):
+def test_two_point_from_metadata_cwindow(
+    two_point_cwindow: TwoPointHarmonic, tp_factory: TwoPointFactory
+) -> None:
     two_point = TwoPoint.from_metadata([two_point_cwindow], tp_factory).pop()
 
     assert two_point is not None
@@ -766,6 +787,8 @@ def test_two_point_from_metadata_cwindow(two_point_cwindow, tp_factory):
 
     assert isinstance(two_point.source0, SourceGalaxy)
     assert isinstance(two_point.source1, SourceGalaxy)
+    assert isinstance(two_point_cwindow.XY.x, TomographicBin)
+    assert isinstance(two_point_cwindow.XY.y, TomographicBin)
 
     assert_array_equal(two_point.source0.tracer_args.z, two_point_cwindow.XY.x.z)
     assert_array_equal(two_point.source1.tracer_args.z, two_point_cwindow.XY.y.z)
@@ -774,7 +797,9 @@ def test_two_point_from_metadata_cwindow(two_point_cwindow, tp_factory):
     assert_array_equal(two_point.source1.tracer_args.dndz, two_point_cwindow.XY.y.dndz)
 
 
-def test_two_point_from_metadata_xi_theta(optimized_real_two_point_xy, tp_factory):
+def test_two_point_from_metadata_xi_theta(
+    optimized_real_two_point_xy: TwoPointXY, tp_factory: TwoPointFactory
+) -> None:
     theta = np.array(np.linspace(0, 100, 100))
     xi_theta = TwoPointReal(XY=optimized_real_two_point_xy, thetas=theta)
     if xi_theta.get_sacc_name() == "galaxy_shear_xi_tt":
@@ -787,6 +812,8 @@ def test_two_point_from_metadata_xi_theta(optimized_real_two_point_xy, tp_factor
 
     assert isinstance(two_point.source0, SourceGalaxy)
     assert isinstance(two_point.source1, SourceGalaxy)
+    assert isinstance(optimized_real_two_point_xy.x, TomographicBin)
+    assert isinstance(optimized_real_two_point_xy.y, TomographicBin)
 
     assert_array_equal(two_point.source0.tracer_args.z, optimized_real_two_point_xy.x.z)
     assert_array_equal(two_point.source1.tracer_args.z, optimized_real_two_point_xy.y.z)
@@ -799,15 +826,29 @@ def test_two_point_from_metadata_xi_theta(optimized_real_two_point_xy, tp_factor
     )
 
 
-def test_two_point_from_metadata_cells_unsupported_type(tp_factory):
+def test_two_point_from_metadata_cells_unsupported_type(
+    tp_factory: TwoPointFactory,
+) -> None:
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
-    x = InferredGalaxyZDist(
+
+    @dataclasses.dataclass(frozen=True, kw_only=True)
+    class DummyClusterBin:
+        """A dummy cluster bin for testing unsupported types."""
+
+        bin_name: str
+        measurements: set[Measurement]
+        type_source: TypeSource = TypeSource("cluster")
+
+        @property
+        def measurement_list(self) -> list[Measurement]:
+            """Get the measurements as a sorted list."""
+            return sorted(self.measurements)
+
+    x = DummyClusterBin(
         bin_name="b_name1",
-        z=np.linspace(0, 1, 100),
-        dndz=np.ones(100),
         measurements={Clusters.COUNTS},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -825,7 +866,7 @@ def test_two_point_from_metadata_cells_unsupported_type(tp_factory):
 
 
 @pytest.fixture(name="tp_factory_with_cmb")
-def fixture_tp_factory_with_cmb():
+def fixture_tp_factory_with_cmb() -> TwoPointFactory:
     return TwoPointFactory(
         correlation_space=TwoPointCorrelationSpace.HARMONIC,
         weak_lensing_factories=[WeakLensingFactory()],
@@ -834,16 +875,17 @@ def fixture_tp_factory_with_cmb():
     )
 
 
-def test_two_point_from_metadata_cmb_supported(tp_factory_with_cmb):
+def test_two_point_from_metadata_cmb_supported(
+    tp_factory_with_cmb: TwoPointFactory,
+) -> None:
     """Test that CMB measurements work when CMB factory is provided."""
     ells = np.array(np.linspace(0, 100, 100), dtype=np.int64)
-    x = InferredGalaxyZDist(
+    x = CMBLensing(
         bin_name="b_name1",
-        z=np.linspace(0, 1, 100),
-        dndz=np.ones(100),
         measurements={CMB.CONVERGENCE},
+        z_lss=1100.0,
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="b_name2",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
@@ -864,25 +906,25 @@ def test_two_point_from_metadata_cmb_supported(tp_factory_with_cmb):
     assert two_point.sacc_data_type == cells.get_sacc_name()
 
 
-def test_make_two_point_xy_valid_galaxies():
+def test_make_two_point_xy_valid_galaxies() -> None:
     """Test make_two_point_xy with valid galaxy measurements."""
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="shear_bin_0",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="shear_bin_1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
-    inferred_dict = {"shear_bin_0": x, "shear_bin_1": y}
+    tomographic_dict: dict[str, ProjectedField] = {"shear_bin_0": x, "shear_bin_1": y}
     tracer_names = TracerNames("shear_bin_0", "shear_bin_1")
     data_type = "galaxy_shear_cl_ee"
 
-    xy = make_two_point_xy(inferred_dict, tracer_names, data_type)
+    xy = make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     assert xy.x == x
     assert xy.y == y
@@ -890,25 +932,27 @@ def test_make_two_point_xy_valid_galaxies():
     assert xy.y_measurement == Galaxies.SHEAR_E
 
 
-def test_make_two_point_xy_valid_cmb_galaxy():
+def test_make_two_point_xy_valid_cmb_galaxy() -> None:
     """Test make_two_point_xy with CMB-galaxy measurements."""
-    cmb = InferredGalaxyZDist(
+    cmb = CMBLensing(
         bin_name="cmb_convergence",
-        z=np.array([1100.0]),
-        dndz=np.array([1.0]),
+        z_lss=1100.0,
         measurements={CMB.CONVERGENCE},
     )
-    galaxy = InferredGalaxyZDist(
+    galaxy = TomographicBin(
         bin_name="galaxy_bin_0",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.COUNTS},
     )
-    inferred_dict = {"cmb_convergence": cmb, "galaxy_bin_0": galaxy}
+    tomographic_dict: dict[str, ProjectedField] = {
+        "cmb_convergence": cmb,
+        "galaxy_bin_0": galaxy,
+    }
     tracer_names = TracerNames("cmb_convergence", "galaxy_bin_0")
     data_type = harmonic(CMB.CONVERGENCE, Galaxies.COUNTS)
 
-    xy = make_two_point_xy(inferred_dict, tracer_names, data_type)
+    xy = make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     assert xy.x == cmb
     assert xy.y == galaxy
@@ -916,27 +960,29 @@ def test_make_two_point_xy_valid_cmb_galaxy():
     assert xy.y_measurement == Galaxies.COUNTS
 
 
-def test_make_two_point_xy_valid_cmb_galaxy_needs_swap():
+def test_make_two_point_xy_valid_cmb_galaxy_needs_swap() -> None:
     """Test make_two_point_xy with CMB-galaxy measurements."""
-    cmb = InferredGalaxyZDist(
+    cmb = CMBLensing(
         bin_name="cmb_convergence",
-        z=np.array([1100.0]),
-        dndz=np.array([1.0]),
+        z_lss=1100.0,
         measurements={CMB.CONVERGENCE},
     )
-    galaxy = InferredGalaxyZDist(
+    galaxy = TomographicBin(
         bin_name="galaxy_bin_0",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.COUNTS},
     )
-    inferred_dict = {"cmb_convergence": cmb, "galaxy_bin_0": galaxy}
+    tomographic_dict: dict[str, ProjectedField] = {
+        "cmb_convergence": cmb,
+        "galaxy_bin_0": galaxy,
+    }
     tracer_names = TracerNames("galaxy_bin_0", "cmb_convergence")
     data_type = harmonic(CMB.CONVERGENCE, Galaxies.COUNTS)
     # Even though the order is swapped, this should still work this behavior will be
     # removed in the future. It is kept for backwards compatibility and to avoid
     # breaking existing data files.
-    xy = make_two_point_xy(inferred_dict, tracer_names, data_type)
+    xy = make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     assert xy.x == cmb
     assert xy.y == galaxy
@@ -944,53 +990,53 @@ def test_make_two_point_xy_valid_cmb_galaxy_needs_swap():
     assert xy.y_measurement == Galaxies.COUNTS
 
 
-def test_make_two_point_xy_missing_tracer_zdist():
+def test_make_two_point_xy_missing_tracer_zdist() -> None:
     """Test make_two_point_xy raises exception when tracer zdist not found.
 
     Verifies that make_two_point_xy raises a ValueError with informative message
     when a requested tracer name is not in the inferred galaxy z distributions
     dictionary.
     """
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="shear_bin_0",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
     # Only provide one tracer in the dictionary
-    inferred_dict = {"shear_bin_0": x}
+    tomographic_dict: dict[str, ProjectedField] = {"shear_bin_0": x}
     # But request two tracers (second one doesn't exist)
     tracer_names = TracerNames("shear_bin_0", "shear_bin_1")
     data_type = harmonic(Galaxies.SHEAR_E, Galaxies.SHEAR_E)
 
     with pytest.raises(ValueError) as exc_info:
-        make_two_point_xy(inferred_dict, tracer_names, data_type)
+        make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     error_msg = str(exc_info.value)
     assert "shear_bin_1" in error_msg
     assert "not found in inferred galaxy z distributions" in error_msg
 
 
-def test_make_two_point_xy_missing_x_measurement():
+def test_make_two_point_xy_missing_x_measurement() -> None:
     """Test make_two_point_xy when first tracer lacks required measurement."""
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="shear_bin_0",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},  # Has SHEAR_T but needs SHEAR_E
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="shear_bin_1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
-    inferred_dict = {"shear_bin_0": x, "shear_bin_1": y}
+    tomographic_dict: dict[str, ProjectedField] = {"shear_bin_0": x, "shear_bin_1": y}
     tracer_names = TracerNames("shear_bin_0", "shear_bin_1")
     data_type = harmonic(Galaxies.SHEAR_E, Galaxies.SHEAR_E)
 
     with pytest.raises(ValueError) as exc_info:
-        make_two_point_xy(inferred_dict, tracer_names, data_type)
+        make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     error_msg = str(exc_info.value)
     assert "Tracer measurements do not match the SACC naming convention" in error_msg
@@ -1002,26 +1048,26 @@ def test_make_two_point_xy_missing_x_measurement():
     assert "shear_bin_1" in error_msg
 
 
-def test_make_two_point_xy_missing_y_measurement():
+def test_make_two_point_xy_missing_y_measurement() -> None:
     """Test make_two_point_xy when second tracer lacks required measurement."""
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="shear_bin_0",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="shear_bin_1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},  # Has SHEAR_T but needs SHEAR_E
     )
-    inferred_dict = {"shear_bin_0": x, "shear_bin_1": y}
+    tomographic_dict: dict[str, ProjectedField] = {"shear_bin_0": x, "shear_bin_1": y}
     tracer_names = TracerNames("shear_bin_0", "shear_bin_1")
     data_type = harmonic(Galaxies.SHEAR_E, Galaxies.SHEAR_E)
 
     with pytest.raises(ValueError) as exc_info:
-        make_two_point_xy(inferred_dict, tracer_names, data_type)
+        make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     error_msg = str(exc_info.value)
     assert "Tracer measurements do not match the SACC naming convention" in error_msg
@@ -1032,26 +1078,26 @@ def test_make_two_point_xy_missing_y_measurement():
     assert "shear_bin_1" in error_msg
 
 
-def test_make_two_point_xy_both_measurements_missing():
+def test_make_two_point_xy_both_measurements_missing() -> None:
     """Test make_two_point_xy when both tracers lack required measurements."""
-    x = InferredGalaxyZDist(
+    x = TomographicBin(
         bin_name="counts_bin_0",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.COUNTS},  # Has COUNTS, needs SHEAR_E
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="shear_bin_1",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_T},  # Has SHEAR_T, needs SHEAR_E
     )
-    inferred_dict = {"counts_bin_0": x, "shear_bin_1": y}
+    tomographic_dict: dict[str, ProjectedField] = {"counts_bin_0": x, "shear_bin_1": y}
     tracer_names = TracerNames("counts_bin_0", "shear_bin_1")
     data_type = harmonic(Galaxies.SHEAR_E, Galaxies.SHEAR_E)
 
     with pytest.raises(ValueError) as exc_info:
-        make_two_point_xy(inferred_dict, tracer_names, data_type)
+        make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     error_msg = str(exc_info.value)
     assert "Tracer measurements do not match the SACC naming convention" in error_msg
@@ -1060,26 +1106,25 @@ def test_make_two_point_xy_both_measurements_missing():
     )
 
 
-def test_make_two_point_xy_sacc_convention_explanation():
+def test_make_two_point_xy_sacc_convention_explanation() -> None:
     """Test that error message includes SACC convention explanation."""
-    x = InferredGalaxyZDist(
+    x = CMBLensing(
         bin_name="cmb_bin",
-        z=np.array([1100.0]),
-        dndz=np.array([1.0]),
+        z_lss=1100.0,
         measurements={CMB.CONVERGENCE},
     )
-    y = InferredGalaxyZDist(
+    y = TomographicBin(
         bin_name="galaxy_bin",
         z=np.linspace(0, 1, 100),
         dndz=np.ones(100),
         measurements={Galaxies.SHEAR_E},  # Has SHEAR_E but needs COUNTS
     )
-    inferred_dict = {"cmb_bin": x, "galaxy_bin": y}
+    tomographic_dict: dict[str, ProjectedField] = {"cmb_bin": x, "galaxy_bin": y}
     tracer_names = TracerNames("cmb_bin", "galaxy_bin")
     data_type = harmonic(CMB.CONVERGENCE, Galaxies.COUNTS)
 
     with pytest.raises(ValueError) as exc_info:
-        make_two_point_xy(inferred_dict, tracer_names, data_type)
+        make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     error_msg = str(exc_info.value)
     # Check for convention explanation
@@ -1090,15 +1135,17 @@ def test_make_two_point_xy_sacc_convention_explanation():
 
 
 def test_extract_all_real_metadata_indices_no_swap(
-    sacc_galaxy_xis_src0_lens0: tuple,
-):
+    sacc_galaxy_xis_src0_lens0: SaccRealCrossBinFixture,
+) -> None:
     """Test extract_all_real_metadata_indices with no tracer swap needed.
 
     This test verifies that when tracers are in the correct order according to
     the SACC convention (measurement type order matches tracer order), no swap
     is performed.
+
+    :param sacc_galaxy_xis_src0_lens0: Source-lens real SACC data and expectations.
     """
-    sacc_data, _, _, _ = sacc_galaxy_xis_src0_lens0
+    sacc_data = sacc_galaxy_xis_src0_lens0.sacc_data
 
     indices = extract_all_real_metadata_indices(sacc_data)
 
@@ -1119,7 +1166,7 @@ def test_extract_all_real_metadata_indices_no_swap(
         assert b == Galaxies.COUNTS
 
 
-def test_extract_all_real_metadata_indices_with_swap():
+def test_extract_all_real_metadata_indices_with_swap() -> None:
     """Test extract_all_real_metadata_indices when tracer swap is necessary.
 
     This test creates a SACC file where tracers are in reversed order compared
@@ -1177,7 +1224,7 @@ def test_extract_all_real_metadata_indices_with_swap():
         assert b == Galaxies.SHEAR_T
 
 
-def test_extract_all_real_metadata_indices_density_only():
+def test_extract_all_real_metadata_indices_density_only() -> None:
     """Test extract_all_real_metadata_indices with density-only measurement."""
     sacc_data = sacc.Sacc()
 
@@ -1210,7 +1257,7 @@ def test_extract_all_real_metadata_indices_density_only():
             assert b == Galaxies.COUNTS
 
 
-def test_extract_all_real_metadata_indices_shear_only():
+def test_extract_all_real_metadata_indices_shear_only() -> None:
     """Test extract_all_real_metadata_indices with shear-density measurement."""
     sacc_data = sacc.Sacc()
 
@@ -1243,7 +1290,7 @@ def test_extract_all_real_metadata_indices_shear_only():
             assert b == Galaxies.COUNTS
 
 
-def test_extract_all_real_metadata_indices_multiple_combinations():
+def test_extract_all_real_metadata_indices_multiple_combinations() -> None:
     """Test extract_all_real_metadata_indices with multiple tracer combinations."""
     sacc_data = sacc.Sacc()
 
@@ -1290,15 +1337,17 @@ def test_extract_all_real_metadata_indices_multiple_combinations():
 
 
 def test_extract_all_harmonic_metadata_indices_no_swap(
-    sacc_galaxy_cells_src0_lens0: tuple,
-):
+    sacc_galaxy_cells_src0_lens0: SaccHarmonicCrossBinFixture,
+) -> None:
     """Test extract_all_harmonic_metadata_indices with no tracer swap needed.
 
     This test verifies that when tracers are in the correct order according to
     the SACC convention (measurement type order matches tracer order), no swap
     is performed.
+
+    :param sacc_galaxy_cells_src0_lens0: Source-lens harmonic SACC expectations.
     """
-    sacc_data, _, _, _ = sacc_galaxy_cells_src0_lens0
+    sacc_data = sacc_galaxy_cells_src0_lens0.sacc_data
 
     indices = extract_all_harmonic_metadata_indices(sacc_data)
 
@@ -1318,7 +1367,7 @@ def test_extract_all_harmonic_metadata_indices_no_swap(
         assert b == Galaxies.COUNTS
 
 
-def test_extract_all_harmonic_metadata_indices_with_swap():
+def test_extract_all_harmonic_metadata_indices_with_swap() -> None:
     """Test extract_all_harmonic_metadata_indices when tracer swap is necessary.
 
     This test creates a SACC file where tracers are in reversed order compared
@@ -1374,7 +1423,7 @@ def test_extract_all_harmonic_metadata_indices_with_swap():
         assert b == Galaxies.SHEAR_E
 
 
-def test_extract_all_harmonic_metadata_indices_density_only():
+def test_extract_all_harmonic_metadata_indices_density_only() -> None:
     """Test extract_all_harmonic_metadata_indices with density-only measurement."""
     sacc_data = sacc.Sacc()
 
@@ -1407,7 +1456,7 @@ def test_extract_all_harmonic_metadata_indices_density_only():
             assert b == Galaxies.COUNTS
 
 
-def test_extract_all_harmonic_metadata_indices_shear_only():
+def test_extract_all_harmonic_metadata_indices_shear_only() -> None:
     """Test extract_all_harmonic_metadata_indices with shear-only measurement."""
     sacc_data = sacc.Sacc()
 
@@ -1440,7 +1489,7 @@ def test_extract_all_harmonic_metadata_indices_shear_only():
             assert b == Galaxies.SHEAR_E
 
 
-def test_extract_all_harmonic_metadata_indices_multiple_combinations():
+def test_extract_all_harmonic_metadata_indices_multiple_combinations() -> None:
     """Test extract_all_harmonic_metadata_indices with multiple tracer combinations."""
     sacc_data = sacc.Sacc()
 

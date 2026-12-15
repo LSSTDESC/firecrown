@@ -5,13 +5,13 @@ Tidal Torquing (TATT) model for intrinsic alignments with perturbation theory.
 """
 
 import os
+
 import pyccl.nl_pt
 
-from firecrown.likelihood.factories import load_sacc_data
 import firecrown.likelihood.weak_lensing as wl
 from firecrown.likelihood import ConstGaussian, NamedParameters, TwoPoint
-from firecrown.modeling_tools import ModelingTools
-from firecrown.modeling_tools import CCLFactory
+from firecrown.likelihood.factories import load_sacc_data
+from firecrown.modeling_tools import CCLFactory, ModelingTools
 
 # pylint: disable=duplicate-code
 
@@ -26,7 +26,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     - sacc_file: Path to SACC data file
 
     :param params: Named parameters containing configuration
-    :return: Configured ConstGaussian likelihood and ModelingTools with PT
+    :returns: Configured ConstGaussian likelihood and ModelingTools with PT
     """
     sacc_file = os.path.expandvars(params.get_string("sacc_file"))
     sacc_data = load_sacc_data(sacc_file)

@@ -1,40 +1,44 @@
 """Test the CCLFactory object."""
 
-import re
 import itertools as it
+import re
+from typing import cast
+
 import numpy as np
-from numpy.testing import assert_allclose
-import pytest
 import pyccl
 import pyccl.modified_gravity
-from pyccl.neutrinos import NeutrinoMassSplits
 import pydantic
+import pytest
+from numpy.testing import assert_allclose
+from pyccl.neutrinos import NeutrinoMassSplits
 
 from firecrown.modeling_tools import (
     CAMBExtraParams,
     CCLCalculatorArgs,
     CCLCreationMode,
-    CCLPureModeTransferFunction,
     CCLFactory,
-    MuSigmaModel,
-    PoweSpecAmplitudeParameter,
+    CCLPureModeTransferFunction,
     CCLSplineParams,
+    ModelingTools,
+    MuSigmaModel,
+    PowerSpec,
+    PoweSpecAmplitudeParameter,
 )
-from firecrown.updatable import get_default_params_map
-from firecrown.updatable import ParamsMap
+from firecrown.updatable import ParamsMap, get_default_params_map
 from firecrown.utils import base_model_from_yaml, base_model_to_yaml
-from firecrown.modeling_tools import ModelingTools
 
 # pylint: disable=too-many-lines
 
 
 @pytest.fixture(name="amplitude_parameter", params=list(PoweSpecAmplitudeParameter))
-def fixture_amplitude_parameter(request):
+def fixture_amplitude_parameter(
+    request: pytest.FixtureRequest,
+) -> PoweSpecAmplitudeParameter:
     return request.param
 
 
 @pytest.fixture(name="neutrino_mass_splits", params=list(NeutrinoMassSplits))
-def fixture_neutrino_mass_splits(request):
+def fixture_neutrino_mass_splits(request: pytest.FixtureRequest) -> NeutrinoMassSplits:
     return request.param
 
 
@@ -43,7 +47,7 @@ def fixture_neutrino_mass_splits(request):
     params=[True, False],
     ids=["require_nonlinear_pk", "no_require_nonlinear_pk"],
 )
-def fixture_require_nonlinear_pk(request):
+def fixture_require_nonlinear_pk(request: pytest.FixtureRequest) -> bool:
     return request.param
 
 
@@ -55,7 +59,7 @@ def fixture_require_nonlinear_pk(request):
         CCLCreationMode.MU_SIGMA_ISITGR,
     ],
 )
-def fixture_ccl_creation_mode(request) -> CCLCreationMode:
+def fixture_ccl_creation_mode(request: pytest.FixtureRequest) -> CCLCreationMode:
     """Fixture providing each CCLCreationMode."""
     return request.param
 
@@ -71,7 +75,9 @@ def fixture_ccl_creation_mode(request) -> CCLCreationMode:
     ],
     ids=["no_camb", "mead", "mead_kmax", "mead_kmax_lmax", "ppf"],
 )
-def fixture_camb_extra_params(request) -> CAMBExtraParams | None:
+def fixture_camb_extra_params(
+    request: pytest.FixtureRequest,
+) -> CAMBExtraParams | None:
     """Fixture providing each possible CAMBExtraParams configuration."""
     if request.param is not None:
         return CAMBExtraParams.model_validate(request.param)
@@ -109,7 +115,9 @@ def fixture_camb_extra_params(request) -> CAMBExtraParams | None:
     ],
     ids=lambda x: x[2],  # Use the third element (id string) as the test id
 )
-def fixture_ccl_creation_mode_and_camb_params(request):
+def fixture_ccl_creation_mode_and_camb_params(
+    request: pytest.FixtureRequest,
+) -> tuple[CCLCreationMode, CAMBExtraParams | None]:
     """Provides valid combinations of creation mode and CAMB params.
 
     CAMB extra parameters are only compatible with PURE_CCL_MODE, so this
@@ -132,7 +140,9 @@ def fixture_ccl_creation_mode_and_camb_params(request):
     params=[None, {"a_spline_na": 451}],
     ids=["default", "set_a_spline_na"],
 )
-def fixture_ccl_spline_params(request) -> CCLSplineParams | None:
+def fixture_ccl_spline_params(
+    request: pytest.FixtureRequest,
+) -> CCLSplineParams | None:
     return CCLSplineParams(**request.param) if request.param is not None else None
 
 
@@ -151,15 +161,17 @@ PK_ARRAY = (
     * (1 / (1 + (K_GRID / (0.1 * 0.05)) ** (3 * 0.96)) * A_GRID)
 )
 
-BACKGROUND = {
+BACKGROUND: CCLCalculatorArgs = {
     "background": {"a": A_ARRAY, "chi": CHI_ARRAY, "h_over_h0": H_OVER_H0_ARRAY}
 }
 
-PK_LINEAR = {
+# Partial fragments: no existing schema describes a single calculator-argument
+# key, and a new partial variant is out of scope, so keep the open mapping.
+PK_LINEAR: dict[str, PowerSpec] = {
     "pk_linear": {"k": K_ARRAY, "a": A_ARRAY, "delta_matter:delta_matter": PK_ARRAY}
 }
 
-PK_NONLIN = {
+PK_NONLIN: dict[str, PowerSpec] = {
     "pk_nonlin": {
         "k": np.linspace(0.1, 1.0, 100),
         "a": np.linspace(0.1, 1.0, 100),
@@ -173,7 +185,7 @@ PK_NONLIN = {
     params=[BACKGROUND, BACKGROUND | PK_LINEAR, BACKGROUND | PK_LINEAR | PK_NONLIN],
     ids=["background", "background_linear_pk", "background_linear_pk_nonlinear_pk"],
 )
-def fixture_calculator_args(request) -> CCLCalculatorArgs:
+def fixture_calculator_args(request: pytest.FixtureRequest) -> CCLCalculatorArgs:
     return request.param
 
 
@@ -202,7 +214,9 @@ def fixture_calculator_args(request) -> CCLCalculatorArgs:
     ],
     ids=lambda x: x[2],  # Use the third element (id string) as the test id
 )
-def fixture_require_nonlinear_pk_and_calculator_args(request):
+def fixture_require_nonlinear_pk_and_calculator_args(
+    request: pytest.FixtureRequest,
+) -> tuple[bool, CCLCalculatorArgs]:
     """Fixture providing valid combinations of require_nonlinear_pk and calculator_args.
 
     Nonlinear PK requires linear PK to be present, so this fixture only generates
@@ -219,7 +233,9 @@ def fixture_require_nonlinear_pk_and_calculator_args(request):
     "transfer_function",
     list(CCLPureModeTransferFunction),
 )
-def test_ccl_factory_pure_mode_transfer_function(transfer_function):
+def test_ccl_factory_pure_mode_transfer_function(
+    transfer_function: CCLPureModeTransferFunction,
+) -> None:
     ccl_factory = CCLFactory(
         creation_mode=CCLCreationMode.PURE_CCL_MODE,
         pure_ccl_transfer_function=transfer_function,
@@ -233,7 +249,7 @@ def test_ccl_factory_pure_mode_transfer_function(transfer_function):
     assert isinstance(cosmo, pyccl.Cosmology)
 
 
-def test_ccl_factory_invalid_pure_mode_transfer_function():
+def test_ccl_factory_invalid_pure_mode_transfer_function() -> None:
     with pytest.raises(ValueError, match="is not a valid CCLPureModeTransferFunction"):
         CCLFactory(
             creation_mode=CCLCreationMode.PURE_CCL_MODE,
@@ -249,7 +265,7 @@ def test_setting_each_spline_param(
     # param_value to be tested.
     ccl_creation_mode, camb_extra_params = ccl_creation_mode_and_camb_params
 
-    def test_helper(param_name: str, param_value: float | int):
+    def test_helper(param_name: str, param_value: float | int) -> None:
         # Using combined fixture ensures only valid combinations are tested
         original_param_value = getattr(pyccl.spline_params, param_name.upper())
         args = {param_name: param_value}
@@ -302,7 +318,7 @@ def test_setting_each_spline_param(
     test_helper("n_ell_corr", 4444)
 
 
-def test_ccl_spline_params_validation():
+def test_ccl_spline_params_validation() -> None:
     with pytest.raises(pydantic.ValidationError):
         _ = CCLSplineParams(logm_spline_min=20, logm_spline_max=10)
     with pytest.raises(pydantic.ValidationError):
@@ -311,7 +327,7 @@ def test_ccl_spline_params_validation():
         _ = CCLSplineParams(ell_min_corr=100, ell_max_corr=10)
 
 
-def test_ccl_spline_params_context_manager_exception():
+def test_ccl_spline_params_context_manager_exception() -> None:
     with CCLSplineParams(k_max=900) as params:
         assert params.k_max == 900
     with pytest.raises(AssertionError):
@@ -319,7 +335,7 @@ def test_ccl_spline_params_context_manager_exception():
             assert False
 
 
-def _nu_mass_is_list(mass_split: NeutrinoMassSplits):
+def _nu_mass_is_list(mass_split: NeutrinoMassSplits) -> bool:
     """Check if the neutrino mass split is a list.
 
     This function is used to check if the neutrino mass split is a list or a sum.
@@ -433,7 +449,7 @@ def test_ccl_factory_update() -> None:
     assert isinstance(cosmo, pyccl.Cosmology)
 
     # TODO: should the following line use a deep copy?
-    new_params = ParamsMap(default_params.copy())
+    new_params = default_params.copy()
     new_params["Omega_c"] = 0.1
 
     ccl_factory.reset()
@@ -845,7 +861,7 @@ def test_ccl_factory_invalid_extra_params() -> None:
         CCLFactory(not_a_valid_param="Im not a valid value")
 
 
-def test_validate_creation_mode_incompatible():
+def test_validate_creation_mode_incompatible() -> None:
     ccl_factory = CCLFactory(creation_mode=CCLCreationMode.PURE_CCL_MODE)
     params = get_default_params_map(ccl_factory)
     ccl_factory.update(params)
@@ -869,12 +885,23 @@ def test_mu_sigma_model() -> None:
     assert mu_sigma_model is not None
 
     default_params = get_default_params_map(mu_sigma_model)
+    default_params["mg_musigma_mu"] = 1.0
+    default_params["mg_musigma_sigma"] = 2.0
+    default_params["mg_musigma_c1"] = 3.0
+    default_params["mg_musigma_c2"] = 4.0
+    default_params["mg_musigma_lambda0"] = 5.0
 
     mu_sigma_model.update(default_params)
 
     musigma = mu_sigma_model.create()
 
     assert musigma is not None
+    assert musigma.parametrization == "mu_Sigma"
+    assert musigma.mu_0 == 1.0
+    assert musigma.sigma_0 == 2.0
+    assert musigma.c1_mg == 3.0
+    assert musigma.c2_mg == 4.0
+    assert musigma.lambda_mg == 5.0
     assert isinstance(musigma, pyccl.modified_gravity.MuSigmaMG)
 
 
@@ -934,7 +961,7 @@ def test_hm_sampling_configuration(halofit_version: str) -> None:
         assert camb_extra_params.HMCode_A_baryon is None
         assert camb_extra_params.HMCode_eta_baryon is None
     if is_mead2020_feedback:
-        assert factory.HMCode_logT_AGN is None
+        assert camb_extra_params.HMCode_logT_AGN is None
 
     # Update the factory to make it have default values
     params = get_default_params_map(factory)
@@ -945,6 +972,187 @@ def test_hm_sampling_configuration(halofit_version: str) -> None:
     if is_mead2020_feedback:
         assert camb_extra_params.HMCode_logT_AGN == 7.8
     # pylint: enable=no-member
+
+
+HM_SAMPLED_NAMES = {
+    "mead": ["HMCode_A_baryon", "HMCode_eta_baryon"],
+    "mead2015": ["HMCode_A_baryon", "HMCode_eta_baryon"],
+    "mead2016": ["HMCode_A_baryon", "HMCode_eta_baryon"],
+    "mead2020_feedback": ["HMCode_logT_AGN"],
+}
+
+
+@pytest.mark.parametrize("halofit_version", list(HM_SAMPLED_NAMES))
+def test_hm_sampling_required_parameters(halofit_version: str) -> None:
+    """The HMCode parameters are required with the spelling CAMB expects."""
+    factory = CCLFactory(
+        creation_mode=CCLCreationMode.PURE_CCL_MODE,
+        use_camb_hm_sampling=True,
+        camb_extra_params=CAMBExtraParams(halofit_version=halofit_version),
+    )
+    required = set(factory.required_parameters().get_params_names())
+    assert set(HM_SAMPLED_NAMES[halofit_version]) <= required
+    # The parameters not belonging to this halofit version must not be required.
+    all_names = set(it.chain.from_iterable(HM_SAMPLED_NAMES.values()))
+    assert (all_names - set(HM_SAMPLED_NAMES[halofit_version])) & required == set()
+
+
+@pytest.mark.parametrize("halofit_version", list(HM_SAMPLED_NAMES))
+def test_hm_sampling_lower_case_names(halofit_version: str) -> None:
+    """The HMCode parameters are found when the sampler lower-cases every name.
+
+    This is what CosmoSIS does to the contents of its DataBlock.
+    """
+    factory = CCLFactory(
+        creation_mode=CCLCreationMode.PURE_CCL_MODE,
+        use_camb_hm_sampling=True,
+        camb_extra_params=CAMBExtraParams(halofit_version=halofit_version),
+    )
+    sampled_values = {
+        name: 0.5 + i for i, name in enumerate(HM_SAMPLED_NAMES[halofit_version])
+    }
+    default_params = get_default_params_map(factory)
+    lower_case_params = ParamsMap(
+        {name.lower(): value for name, value in default_params.items()}
+        | {name.lower(): value for name, value in sampled_values.items()}
+    )
+    lower_case_params.use_lower_case_keys(True)
+
+    factory.update(lower_case_params)
+
+    assert factory.camb_extra_params is not None
+    camb_extra_params: CAMBExtraParams = factory.camb_extra_params
+    for name, value in sampled_values.items():
+        assert getattr(camb_extra_params, name) == value
+    # Every supplied parameter was consumed, so no unused-parameter warning is due.
+    assert lower_case_params.get_unused_keys() == set()
+
+
+@pytest.mark.parametrize("halofit_version", list(HM_SAMPLED_NAMES))
+def test_hm_sampling_reaches_ccl(halofit_version: str) -> None:
+    """The sampled HMCode values are the ones handed over to CCL."""
+    camb_extra_params = CAMBExtraParams(halofit_version=halofit_version)
+    factory = CCLFactory(
+        creation_mode=CCLCreationMode.PURE_CCL_MODE,
+        use_camb_hm_sampling=True,
+        camb_extra_params=camb_extra_params,
+    )
+    sampled_values = {
+        name: 0.5 + i for i, name in enumerate(HM_SAMPLED_NAMES[halofit_version])
+    }
+    params = ParamsMap(get_default_params_map(factory).params | sampled_values)
+
+    factory.update(params)
+
+    extra_params = camb_extra_params.get_dict()
+    for name, value in sampled_values.items():
+        assert extra_params[name] == value
+
+
+def test_hm_sampling_unknown_halofit_version() -> None:
+    """Sampling must be refused when the halofit version has no HMCode parameters."""
+    with pytest.raises(
+        ValueError,
+        match=(
+            r"There are no HMCode parameters to sample for "
+            r"halofit_version=takahashi\."
+        ),
+    ):
+        CCLFactory(
+            creation_mode=CCLCreationMode.PURE_CCL_MODE,
+            use_camb_hm_sampling=True,
+            camb_extra_params=CAMBExtraParams(halofit_version="takahashi"),
+        )
+
+
+def test_hm_parameters_not_sampled_when_not_requested() -> None:
+    """Without use_camb_hm_sampling the HMCode parameters keep their configured values.
+
+    They are neither required from the sampler nor silently picked up from the
+    parameters supplied to update.
+    """
+    camb_extra_params = CAMBExtraParams(
+        halofit_version="mead", HMCode_A_baryon=3.13, HMCode_eta_baryon=0.603
+    )
+    factory = CCLFactory(
+        creation_mode=CCLCreationMode.PURE_CCL_MODE,
+        camb_extra_params=camb_extra_params,
+    )
+    assert "HMCode_A_baryon" not in factory.required_parameters().get_params_names()
+
+    params = ParamsMap(
+        get_default_params_map(factory).params | {"HMCode_A_baryon": 4.0}
+    )
+    factory.update(params)
+
+    assert camb_extra_params.HMCode_A_baryon == 3.13
+    assert camb_extra_params.HMCode_eta_baryon == 0.603
+    assert params.get_unused_keys() == {"HMCode_A_baryon"}
+
+
+@pytest.mark.parametrize("halofit_version", list(HM_SAMPLED_NAMES))
+def test_hm_sampling_honors_parameter_prefix(halofit_version: str) -> None:
+    """The HMCode parameters carry the factory's parameter prefix.
+
+    The values still reach camb_extra_params under the names CAMB expects.
+    """
+    factory = CCLFactory(
+        creation_mode=CCLCreationMode.PURE_CCL_MODE,
+        use_camb_hm_sampling=True,
+        camb_extra_params=CAMBExtraParams(halofit_version=halofit_version),
+        parameter_prefix="ccl",
+    )
+    required = set(factory.required_parameters().get_params_names())
+    prefixed = {f"ccl_{name}" for name in HM_SAMPLED_NAMES[halofit_version]}
+    assert prefixed <= required
+
+    sampled_values = {
+        f"ccl_{name}": 0.5 + i
+        for i, name in enumerate(HM_SAMPLED_NAMES[halofit_version])
+    }
+    params = ParamsMap(get_default_params_map(factory).params | sampled_values)
+    factory.update(params)
+
+    assert factory.camb_extra_params is not None
+    camb_extra_params: CAMBExtraParams = factory.camb_extra_params
+    for name in HM_SAMPLED_NAMES[halofit_version]:
+        assert getattr(camb_extra_params, name) == sampled_values[f"ccl_{name}"]
+
+
+@pytest.mark.parametrize("halofit_version", list(HM_SAMPLED_NAMES))
+def test_camb_extra_params_hm_sampling_defaults(halofit_version: str) -> None:
+    """Each halofit version reports exactly the HMCode parameters CAMB expects."""
+    params = CAMBExtraParams(halofit_version=halofit_version)
+    defaults = params.get_hm_sampling_defaults()
+    assert list(defaults) == HM_SAMPLED_NAMES[halofit_version]
+    assert all(isinstance(value, float) for value in defaults.values())
+
+
+def test_camb_extra_params_no_hm_sampling_defaults() -> None:
+    """A halofit version without HMCode support reports no parameters."""
+    assert CAMBExtraParams(halofit_version="takahashi").get_hm_sampling_defaults() == {}
+
+
+def test_camb_extra_params_set_hm_parameters() -> None:
+    """The HMCode parameters are set from the values given to set_hm_parameters."""
+    params = CAMBExtraParams(halofit_version="mead")
+    params.set_hm_parameters({"HMCode_A_baryon": 4.0, "HMCode_eta_baryon": 0.8})
+    assert params.HMCode_A_baryon == 4.0
+    assert params.HMCode_eta_baryon == 0.8
+    assert params.HMCode_logT_AGN is None
+
+
+def test_camb_extra_params_set_hm_parameters_wrong_name() -> None:
+    """Setting a parameter foreign to the halofit version is an error."""
+    params = CAMBExtraParams(halofit_version="mead")
+    with pytest.raises(
+        ValueError,
+        match=(
+            r"HMCode parameters \['HMCode_logT_AGN'\] are not available for "
+            r"halofit_version=mead\."
+        ),
+    ):
+        params.set_hm_parameters({"HMCode_logT_AGN": 8.0})
 
 
 @pytest.mark.parametrize(
@@ -979,7 +1187,11 @@ def test_hm_sampling_configuration(halofit_version: str) -> None:
         ),
     ],
 )
-def test_ccl_factory_using_camb(creation_mode, transfer_function, expected):
+def test_ccl_factory_using_camb(
+    creation_mode: CCLCreationMode,
+    transfer_function: CCLPureModeTransferFunction,
+    expected: bool,
+) -> None:
     factory = CCLFactory(
         creation_mode=creation_mode,
         pure_ccl_transfer_function=transfer_function,
@@ -1035,8 +1247,11 @@ def test_ccl_factory_using_camb(creation_mode, transfer_function, expected):
     ],
 )
 def test_ccl_factory_ccl_powerspectra(
-    creation_mode, transfer_function, nonlinear_pk, matter_pk_str
-):
+    creation_mode: CCLCreationMode,
+    transfer_function: CCLPureModeTransferFunction,
+    nonlinear_pk: bool,
+    matter_pk_str: str,
+) -> None:
     factory = CCLFactory(
         creation_mode=creation_mode,
         pure_ccl_transfer_function=transfer_function,
@@ -1056,7 +1271,11 @@ def test_ccl_factory_ccl_powerspectra(
         [0.0, 0.1, 0.2], [(2.0e-9, None), (None, 0.81)], list(NeutrinoMassSplits)
     ),
 )
-def test_ccl_factory_parameters_passthrough_all(m_nu, As_sigma8, mass_split) -> None:
+def test_ccl_factory_parameters_passthrough_all(
+    m_nu: float,
+    As_sigma8: tuple[float | None, float | None],
+    mass_split: NeutrinoMassSplits,
+) -> None:
     """Ensure all cosmology parameters provided by the user are passed through
     unchanged to the created CCL cosmology when using the CCLFactory/ModelingTools
     plumbing.
@@ -1067,7 +1286,7 @@ def test_ccl_factory_parameters_passthrough_all(m_nu, As_sigma8, mass_split) -> 
     specifically exercised since that was the reported failing case.
     """
     As, sigma8 = As_sigma8
-    cosmo_dict = {
+    cosmo_dict: dict[str, float | list[float]] = {
         "Omega_c": 0.2906682,
         "Omega_b": 0.04575,
         "h": 0.6714,
@@ -1103,7 +1322,8 @@ def test_ccl_factory_parameters_passthrough_all(m_nu, As_sigma8, mass_split) -> 
         cosmo_dict["m_nu_2"] = 0.02
         cosmo_dict["m_nu_3"] = 0.03
 
-    tools.update(ParamsMap(cosmo_dict))
+    # At this point the list form of m_nu has not yet replaced its scalar form.
+    tools.update(ParamsMap(cast(dict[str, float], cosmo_dict)))
     tools.prepare()
 
     if m_nu_is_list:

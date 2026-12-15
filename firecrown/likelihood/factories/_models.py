@@ -7,7 +7,6 @@ import yaml
 from pydantic import BaseModel
 from typing_extensions import assert_never
 
-from firecrown.modeling_tools import CCLFactory
 from firecrown.data_functions import (
     TwoPointBinFilterCollection,
     check_two_point_consistence_harmonic,
@@ -15,32 +14,38 @@ from firecrown.data_functions import (
     extract_all_harmonic_data,
     extract_all_real_data,
 )
+
+# The following two imports from private modules are needed
+# to avoid circular dependencies.
 from firecrown.likelihood._gaussian import ConstGaussian
-from firecrown.likelihood._base import Likelihood
 from firecrown.likelihood._two_point import TwoPointFactory
+from firecrown.likelihood_base import Likelihood
 from firecrown.metadata_types import TwoPointCorrelationSpace
-from firecrown.likelihood.factories._sacc_utils import ensure_path, load_sacc_data
+from firecrown.modeling_tools import CCLFactory
+from firecrown.utils import ensure_path, load_sacc_data
 
 
 def _build_two_point_likelihood_harmonic(
     sacc_data: sacc.Sacc,
     two_point_factory: TwoPointFactory,
     filters: TwoPointBinFilterCollection | None = None,
-):
+    normalize: bool = True,
+) -> Likelihood:
     """Build a likelihood object for two-point statistics in harmonic space.
 
-    This function creates a likelihood object for two-point statistics in harmonic space
-    using a SACC file and a set of statistic factories. The user must provide the SACC
-    file and specify which statistic factories to use. The likelihood object is created
-    by combining the SACC file with the specified statistic factories.
+    This function creates a likelihood object for two-point statistics in harmonic
+    space using a SACC file and a set of statistic factories. The user must provide the
+    SACC file and specify which statistic factories to use. The likelihood object is
+    created by combining the SACC file with the specified statistic factories.
 
     :param sacc_data: The SACC file containing the data.
-    :param wl_factory: The weak lensing statistic factory.
-    :param nc_factory: The number counts statistic factory.
+    :param two_point_factory: The two-point statistic factory.
+    :param filters: Optional filters to apply to the two-point measurements.
+    :param normalize: If True, normalize the window function weights to sum to 1.
 
-    :return: A likelihood object for two-point statistics in harmonic space.
+    :returns: A likelihood object for two-point statistics in harmonic space.
     """
-    tpms = extract_all_harmonic_data(sacc_data)
+    tpms = extract_all_harmonic_data(sacc_data, normalize=normalize)
     if len(tpms) == 0:
         raise ValueError(
             "No two-point measurements in harmonic space found in the SACC file."
@@ -60,7 +65,7 @@ def _build_two_point_likelihood_real(
     sacc_data: sacc.Sacc,
     two_point_factory: TwoPointFactory,
     filters: TwoPointBinFilterCollection | None = None,
-):
+) -> Likelihood:
     """Build a likelihood object for two-point statistics in real space.
 
     This function creates a likelihood object for two-point statistics in real space
@@ -72,7 +77,7 @@ def _build_two_point_likelihood_real(
     :param wl_factory: The weak lensing statistic factory.
     :param nc_factory: The number counts statistic factory.
 
-    :return: A likelihood object for two-point statistics in real space.
+    :returns: A likelihood object for two-point statistics in real space.
     """
     tpms = extract_all_real_data(sacc_data)
     if len(tpms) == 0:
@@ -95,6 +100,7 @@ class DataSourceSacc(BaseModel):
 
     sacc_data_file: str
     filters: TwoPointBinFilterCollection | None = None
+    normalize_window: bool = True
     _path: Path | None = None
 
     def set_path(self, path: Path) -> None:
@@ -105,7 +111,7 @@ class DataSourceSacc(BaseModel):
         """Return the filename of the data source.
 
         Raises a FileNotFoundError if the file does not exist.
-        :return: The filename
+        :returns: The filename
         """
         sacc_data_path = Path(self.sacc_data_file)
         # If sacc_data_file is absolute, use it directly
@@ -138,7 +144,7 @@ class TwoPointExperiment(BaseModel):
     data_source: DataSourceSacc
     ccl_factory: CCLFactory | None = None
 
-    def model_post_init(self, _, /) -> None:
+    def model_post_init(self, _: object, /) -> None:
         """Initialize the TwoPointExperiment object."""
         if self.ccl_factory is None:
             self.ccl_factory = CCLFactory()
@@ -169,7 +175,10 @@ class TwoPointExperiment(BaseModel):
                 )
             case TwoPointCorrelationSpace.HARMONIC:
                 likelihood = _build_two_point_likelihood_harmonic(
-                    sacc_data, self.two_point_factory, filters=self.data_source.filters
+                    sacc_data,
+                    self.two_point_factory,
+                    filters=self.data_source.filters,
+                    normalize=self.data_source.normalize_window,
                 )
             case _ as unreachable:
                 assert_never(unreachable)

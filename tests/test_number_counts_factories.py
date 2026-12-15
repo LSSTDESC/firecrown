@@ -1,6 +1,7 @@
 """Tests for factories for number counts systematics."""
 
 import pytest
+
 import firecrown.likelihood.number_counts as nc
 import firecrown.likelihood.number_counts._factories as nc_factories
 import firecrown.utils as fcutils
@@ -31,7 +32,7 @@ def fixture_nc_sys_factory() -> nc_factories.NumberCountsSystematicFactory:
     return nc_factories.PhotoZShiftFactory()
 
 
-def test_photozshift_not_applied_to_photometic_measurement():
+def test_photozshift_not_applied_to_photometic_measurement() -> None:
 
     factory = nc_factories.PhotoZShiftFactory()
     assert factory is not None

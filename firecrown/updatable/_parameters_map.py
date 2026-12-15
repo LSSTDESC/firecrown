@@ -2,8 +2,10 @@
 
 import copy
 import warnings
+from collections.abc import ItemsView, Iterable, Mapping, Sequence
 
-from ._parameters_names import _validate_params_map_value, parameter_get_full_name
+from ._parameters_names import parameter_get_full_name, validate_params_map_value
+from ._records import UpdatableUsageRecord
 
 
 class ParamsMap:
@@ -13,7 +15,11 @@ class ParamsMap:
     with square brackets like x[].
     """
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(
+        self,
+        *args: Mapping[str, float] | Iterable[tuple[str, float]],
+        **kwargs: float,
+    ) -> None:
         """Initialize the ParamsMap.
 
         :param args: arguments
@@ -21,7 +27,7 @@ class ParamsMap:
         """
         self.params: dict[str, float] = dict(*args, **kwargs)
         for name, value in self.params.items():
-            _validate_params_map_value(name, value)
+            validate_params_map_value(name, value)
 
         self.lower_case: bool = False
         self.used_keys: set[str] = set()
@@ -32,7 +38,7 @@ class ParamsMap:
         If the key has not been used, add it to the set of used keys.
 
         :param key: key
-        :return: value
+        :returns: value
         """
         if key in self.params:
             self.used_keys.add(key)
@@ -50,7 +56,7 @@ class ParamsMap:
         """Return True if the key is in the map, False otherwise.
 
         :param key: key
-        :return: True if the key is in the map, False otherwise
+        :returns: True if the key is in the map, False otherwise
         """
         return key in self.params
 
@@ -62,10 +68,10 @@ class ParamsMap:
         result.lower_case = self.lower_case
         return result
 
-    def items(self):
+    def items(self) -> ItemsView[str, float]:
         """Return an iterator over the items in the dictionary.
 
-        :return: an iterator over the items in the dictionary
+        :returns: an iterator over the items in the dictionary
         """
         return self.params.items()
 
@@ -76,7 +82,7 @@ class ParamsMap:
         both self and other must be equal.
 
         :param other: other ParamsMap
-        :return: a new ParamsMap that is the union of self and other
+        :returns: a new ParamsMap that is the union of self and other
         """
         assert isinstance(other, self.__class__)
         my_keys = set(self.params.keys())
@@ -119,7 +125,7 @@ class ParamsMap:
 
         :param key: key
         :param default: default value, used if the key is not found
-        :return: value
+        :returns: value
         """
         if key in self.params:
             self.used_keys.add(key)
@@ -163,16 +169,16 @@ class ParamsMap:
     def keys(self) -> set[str]:
         """Return the set of keys in the map.
 
-        :return: set of keys
+        :returns: set of keys
         """
         return set(self.params.keys())
 
 
 def handle_unused_params(
     params: ParamsMap,
-    updated_records: list,
+    updated_records: Sequence[UpdatableUsageRecord],
     raise_on_unused: bool = False,
-):
+) -> None:
     """Check for unused keys in the parameters map."""
     unused_keys = params.get_unused_keys()
     if unused_keys:

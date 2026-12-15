@@ -4,29 +4,30 @@ Generates a complete DES Y1 3x2pt analysis example with cosmic shear,
 galaxy-galaxy lensing, and galaxy clustering.
 """
 
-from typing import ClassVar, Annotated, Sequence, assert_never
-from types import ModuleType
 from dataclasses import dataclass
-from pathlib import Path
 from enum import StrEnum
+from pathlib import Path
+from types import ModuleType
+from typing import Annotated, ClassVar, Sequence, assert_never
 
 import typer
 
 from firecrown.likelihood import NamedParameters
+
 from ..analysis import (
     AnalysisBuilder,
+    FrameworkCosmology,
     Model,
     Parameter,
-    FrameworkCosmology,
-    download_from_url,
     copy_template,
+    download_from_url,
 )
 from . import (
-    _des_y1_3x2pt_template,
     _des_y1_3x2pt_pt_template,
-    _des_y1_cosmic_shear_tatt_template,
+    _des_y1_3x2pt_template,
     _des_y1_cosmic_shear_hmia_template,
     _des_y1_cosmic_shear_pk_modifier_template,
+    _des_y1_cosmic_shear_tatt_template,
 )
 
 
@@ -103,7 +104,7 @@ class ExampleDESY13x2pt(AnalysisBuilder):
         """Download DES Y1 3x2pt data from LSST DESC repository.
 
         :param output_path: Output directory
-        :return: Path to downloaded SACC file
+        :returns: Path to downloaded SACC file
         """
         sacc_full_file = output_path / f"{self.prefix}.sacc"
         download_from_url(
@@ -119,7 +120,7 @@ class ExampleDESY13x2pt(AnalysisBuilder):
 
         :param output_path: Output directory
         :param sacc: SACC file path (unused)
-        :return: Path to factory file or YAML config
+        :returns: Path to factory file or YAML config
         """
         template_map: dict[DESY1FactoryType, ModuleType] = {
             DESY1FactoryType.PT: _des_y1_3x2pt_pt_template,
@@ -155,7 +156,7 @@ class ExampleDESY13x2pt(AnalysisBuilder):
     def _get_yaml_config(self, sacc: Path) -> str:
         """Generate YAML configuration content based on factory type.
 
-        :return: YAML configuration as string
+        :returns: YAML configuration as string
         """
         sacc_path_str = (
             sacc.absolute().as_posix() if self.use_absolute_path else sacc.name
@@ -183,37 +184,28 @@ two_point_factory:
 """
 
         if self.factory_type == DESY1FactoryType.YAML_PURE_CCL:
-            return (
-                base_config
-                + """
+            return base_config + """
 ccl_factory:
   creation_mode: 'pure_ccl_mode'
   require_nonlinear_pk: true
 """
-            )
         if self.factory_type == DESY1FactoryType.YAML_MU_SIGMA:
-            return (
-                base_config
-                + """
+            return base_config + """
 ccl_factory:
   creation_mode: 'mu_sigma_isitgr'
   require_nonlinear_pk: true
 """
-            )
 
-        return (
-            base_config
-            + """
+        return base_config + """
 ccl_factory:
   require_nonlinear_pk: true
 """
-        )
 
     def get_build_parameters(self, sacc_path: Path) -> NamedParameters:
         """Return build parameters for likelihood construction.
 
         :param sacc_path: Path to the SACC data file
-        :return: Named parameters with sacc_file and optional config path
+        :returns: Named parameters with sacc_file and optional config path
         """
         params = {"sacc_file": self.get_sacc_file(sacc_path)}
 
@@ -254,7 +246,7 @@ ccl_factory:
     def get_models(self) -> list[Model]:
         """Define DES Y1 systematic and bias parameters.
 
-        :return: Model with IA, photo-z, bias, and multiplicative bias parameters
+        :returns: Model with IA, photo-z, bias, and multiplicative bias parameters
         """
         params_tatt: list[tuple[str, str, float, float, float, bool]] = [
             ("ia_a_1", r"A_{\mathrm{IA},1}", 0.9, 1.2, 1.0, True),
@@ -381,7 +373,7 @@ ccl_factory:
         models.append(firecrown_model)
         return models
 
-    def required_cosmology(self):
+    def required_cosmology(self) -> FrameworkCosmology:
         """Cosmology requirement level."""
         if self.factory_type in (
             DESY1FactoryType.YAML_PURE_CCL,

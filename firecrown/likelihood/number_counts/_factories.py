@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
+from firecrown.likelihood.number_counts._args import NumberCountsArgs
 from firecrown.likelihood.number_counts._source import NumberCounts
 from firecrown.likelihood.number_counts._systematics import (
     ConstantMagnificationBiasSystematic,
@@ -14,14 +15,12 @@ from firecrown.likelihood.number_counts._systematics import (
     MagnificationBiasSystematic,
     PTNonLinearBiasSystematic,
 )
-from firecrown.likelihood._source import SpecZStretchFactory
-from firecrown.likelihood.weak_lensing import (
+from firecrown.likelihood_base import (
     PhotoZShiftandStretchFactory,
     PhotoZShiftFactory,
+    SourceGalaxySystematic,
 )
-from firecrown.likelihood._base import SourceGalaxySystematic
-from firecrown.likelihood.number_counts._args import NumberCountsArgs
-from firecrown.metadata_types import InferredGalaxyZDist, TypeSource
+from firecrown.metadata_types import ProjectedField, TomographicBin, TypeSource
 
 
 class LinearBiasSystematicFactory(BaseModel):
@@ -57,7 +56,7 @@ class PTNonLinearBiasSystematicFactory(BaseModel):
         """Create a PTNonLinearBiasSystematic object with the given tracer name.
 
         :param bin_name: the name of the bin
-        :return: the created PTNonLinearBiasSystematic object
+        :returns: the created PTNonLinearBiasSystematic object
         """
         return PTNonLinearBiasSystematic(bin_name)
 
@@ -80,7 +79,7 @@ class MagnificationBiasSystematicFactory(BaseModel):
         """Create a MagnificationBiasSystematic object with the given tracer name.
 
         :param bin_name: the name of the bin
-        :return: the created MagnificationBiasSystematic object
+        :returns: the created MagnificationBiasSystematic object
         """
         return MagnificationBiasSystematic(bin_name)
 
@@ -106,7 +105,7 @@ class ConstantMagnificationBiasSystematicFactory(BaseModel):
         """Create a ConstantMagnificationBiasSystematic object.
 
         :param bin_name: the name of the bin
-        :return: the created ConstantMagnificationBiasSystematic object
+        :returns: the created ConstantMagnificationBiasSystematic object
         """
         return ConstantMagnificationBiasSystematic(bin_name)
 
@@ -124,10 +123,26 @@ NumberCountsSystematicFactory = Annotated[
     | LinearBiasSystematicFactory
     | PTNonLinearBiasSystematicFactory
     | MagnificationBiasSystematicFactory
-    | ConstantMagnificationBiasSystematicFactory
-    | SpecZStretchFactory,
+    | ConstantMagnificationBiasSystematicFactory,
     Field(discriminator="type", union_mode="left_to_right"),
 ]
+
+
+def _as_number_counts_systematic(
+    systematic: Any,
+) -> SourceGalaxySystematic[NumberCountsArgs]:
+    """Bind a systematic created by a domain-agnostic factory to NumberCountsArgs.
+
+    PhotoZShiftFactory and PhotoZShiftandStretchFactory are shared (defined once in
+    ``firecrown.likelihood_base``) and build systematics generically over the common
+    ``SourceGalaxyArgs`` base. Their ``apply()`` only reads/replaces the ``z`` and
+    ``dndz`` fields declared on that base via ``dataclasses.replace``, which
+    preserves the caller's concrete args subtype, so treating the result as
+    ``SourceGalaxySystematic[NumberCountsArgs]`` is safe at runtime even though the
+    generic is invariant. Systematics that are already NumberCountsArgs-specific
+    (e.g. LinearBiasSystematic) pass through unchanged.
+    """
+    return cast(SourceGalaxySystematic[NumberCountsArgs], systematic)
 
 
 class NumberCountsFactory(BaseModel):
@@ -149,32 +164,35 @@ class NumberCountsFactory(BaseModel):
     )
     include_rsd: bool = False
 
-    def model_post_init(self, _, /) -> None:
+    def model_post_init(self, _: object, /) -> None:
         """Initialize the NumberCountsFactory."""
         self._cache: dict[int, NumberCounts] = {}
         self._global_systematics_instances = [
-            nc_systematic_factory.create_global()
+            _as_number_counts_systematic(nc_systematic_factory.create_global())
             for nc_systematic_factory in self.global_systematics
         ]
 
-    def create(self, inferred_zdist: InferredGalaxyZDist) -> NumberCounts:
+    def create(self, tomographic_bin: ProjectedField) -> NumberCounts:
         """Create a NumberCounts object with the given tracer name and scale.
 
-        :param inferred_zdist: the inferred redshift distribution
-        :return: a fully initialized NumberCounts object
+        :param tomographic_bin: the inferred redshift distribution
+        :returns: a fully initialized NumberCounts object
         """
-        inferred_zdist_id = id(inferred_zdist)
+        assert isinstance(tomographic_bin, TomographicBin)
+        inferred_zdist_id = id(tomographic_bin)
         if inferred_zdist_id in self._cache:
             return self._cache[inferred_zdist_id]
 
         systematics: list[SourceGalaxySystematic[NumberCountsArgs]] = [
-            systematic_factory.create(inferred_zdist.bin_name)
+            _as_number_counts_systematic(
+                systematic_factory.create(tomographic_bin.bin_name)
+            )
             for systematic_factory in self.per_bin_systematics
         ]
         systematics.extend(self._global_systematics_instances)
 
         nc = NumberCounts.create_ready(
-            inferred_zdist, systematics=systematics, has_rsd=self.include_rsd
+            tomographic_bin, systematics=systematics, has_rsd=self.include_rsd
         )
         self._cache[inferred_zdist_id] = nc
 
@@ -187,13 +205,13 @@ class NumberCountsFactory(BaseModel):
         """Create an WeakLensing object with the given tracer name and scale.
 
         :param sacc_tracer: the name of the tracer
-        :return: a fully initialized NumberCounts object
+        :returns: a fully initialized NumberCounts object
         """
         sacc_tracer_id = hash(sacc_tracer)  # Improve this
         if sacc_tracer_id in self._cache:
             return self._cache[sacc_tracer_id]
         systematics: list[SourceGalaxySystematic[NumberCountsArgs]] = [
-            systematic_factory.create(sacc_tracer)
+            _as_number_counts_systematic(systematic_factory.create(sacc_tracer))
             for systematic_factory in self.per_bin_systematics
         ]
         systematics.extend(self._global_systematics_instances)

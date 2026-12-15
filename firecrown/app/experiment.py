@@ -1,13 +1,15 @@
 """Experiment visualization and analysis."""
 
-from typing import Annotated
 import dataclasses
 from pathlib import Path
+from typing import Annotated, Sequence
+
 import typer
-from rich.table import Table
 from rich.panel import Panel
+from rich.table import Table
 
 from firecrown.likelihood import factories
+
 from . import logging
 
 
@@ -65,7 +67,7 @@ class View(Load):
         table.add_column("Per-bin systematics")
         table.add_column("Global systematics")
 
-        def fmt_sys(seq):
+        def fmt_sys(seq: Sequence[object]) -> str:
             if not seq:
                 return "-"
             return ", ".join(getattr(s, "type", str(s)) for s in seq)

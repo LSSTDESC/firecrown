@@ -1,11 +1,10 @@
 """Module containing testing data for translation of SACC names."""
 
 from firecrown.metadata_types import (
-    Clusters,
     CMB,
+    Clusters,
     Galaxies,
 )
-
 
 mappings = [
     (

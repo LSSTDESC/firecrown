@@ -60,7 +60,8 @@ import types
 import warnings
 
 # Import base classes from _base.py
-from firecrown.likelihood._base import Likelihood, NamedParameters
+from firecrown.likelihood._sum import SumLikelihood
+from firecrown.likelihood_base import Likelihood, NamedParameters
 from firecrown.modeling_tools import ModelingTools
 
 
@@ -72,7 +73,10 @@ def load_likelihood_from_module_type(
     """Loads a likelihood from a module type.
 
     After loading, this method returns a tuple of the likelihood and
-    the modeling tools.
+    the modeling tools. The factory function returns a likelihood, a list of
+    likelihoods, or a tuple of either with a :class:`ModelingTools`. A list of
+    likelihoods is wrapped in a :class:`SumLikelihood`, whose log-likelihood is
+    the sum of the components' log-likelihoods.
 
     This function is used by both :meth:`load_likelihood_from_script` and
     :meth:`load_likelihood_from_module`. It is not intended to be called
@@ -81,7 +85,7 @@ def load_likelihood_from_module_type(
     :param module: a loaded module
     :param build_parameters: a NamedParameters object containing the factory
         function parameters
-    :return: a tuple of the likelihood and the modeling tools
+    :returns: a tuple of the likelihood and the modeling tools
     """
     if not hasattr(module, build_likelihood_name):
         if not hasattr(module, "likelihood"):
@@ -111,6 +115,8 @@ def load_likelihood_from_module_type(
         else:
             likelihood = build_return
             tools = ModelingTools()
+        if isinstance(likelihood, list):
+            likelihood = SumLikelihood(likelihood)
 
     if not isinstance(likelihood, Likelihood):
         raise TypeError(
@@ -148,7 +154,7 @@ def load_likelihood_from_script(
     :param filename: script filename
     :param build_parameters: a NamedParameters object containing the factory
         function parameters
-    :return: a tuple of the likelihood and the modeling tools
+    :returns: a tuple of the likelihood and the modeling tools
     """
     _, file_extension = os.path.splitext(filename)
 
@@ -186,7 +192,7 @@ def load_likelihood_from_module(
     :param module: module name
     :param build_parameters: a NamedParameters object containing the factory
         function parameters
-    :return: a tuple of the likelihood and the modeling tools
+    :returns: a tuple of the likelihood and the modeling tools
     """
     try:
         # Try importing the entire string as a module first
@@ -222,7 +228,7 @@ def load_likelihood(
     :param likelihood_name: script filename or module name
     :param build_parameters: a NamedParameters object containing the factory
         function parameters
-    :return: a tuple of the likelihood and the modeling tools
+    :returns: a tuple of the likelihood and the modeling tools
     """
     try:
         return load_likelihood_from_script(likelihood_name, build_parameters)

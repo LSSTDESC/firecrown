@@ -12,14 +12,13 @@ from numpy import typing as npt
 from firecrown.generators import EllOrThetaConfig, LogLinearElls
 from firecrown.metadata_types import TracerNames
 from firecrown.modeling_tools import ModelingTools
-from firecrown.updatable import ParamsMap
-from firecrown.updatable import Updatable
-from firecrown.utils import ClIntegrationOptions
 from firecrown.models.two_point._interpolation import ApplyInterpolationWhen
 from firecrown.models.two_point._sacc_utils import determine_ccl_kind
+from firecrown.updatable import ParamsMap, Updatable
+from firecrown.utils import ClIntegrationOptions
 
 if TYPE_CHECKING:
-    from firecrown.likelihood._base import Source, Tracer
+    from firecrown.likelihood_base import Source, Tracer
 
 
 class TwoPointTheory(Updatable):
@@ -84,7 +83,7 @@ class TwoPointTheory(Updatable):
         for s in self.sources:
             s.update(params)
 
-    def _reset(self):
+    def _reset(self) -> None:
         """Implementation of Updatable interface method `_reset`.
 
         This is needed because of the tuple data member, which is not reset
@@ -97,7 +96,7 @@ class TwoPointTheory(Updatable):
         """Initialize this TwoPointTheory's sources  and tracer names.
 
         :param sacc_data: The data in the from which we read the data.
-        :return: The tracer names.
+        :returns: The tracer names.
         """
         self.sources[0].read(sacc_data)
         if self.sources[0] is not self.sources[1]:
@@ -127,9 +126,9 @@ class TwoPointTheory(Updatable):
 
         return tracers0, scale0, tracers1, scale1
 
-    def generate_ells_for_interpolation(self):
+    def generate_ells_for_interpolation(self) -> npt.NDArray[np.int64]:
         """Generate ells for interpolation."""
         assert self.ells is not None
-        min_ell = int(self.ells[0])
-        max_ell = int(self.ells[-1])
+        min_ell = int(np.min(self.ells))
+        max_ell = int(np.max(self.ells))
         return self.interp_ells_gen.generate(min_ell, max_ell)

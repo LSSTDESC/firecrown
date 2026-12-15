@@ -12,12 +12,14 @@ from pathlib import Path
 from rich.console import Console
 
 
-def load_json_file(file_path: Path, error_prefix: str = "JSON file") -> dict:
+def load_json_file(
+    file_path: Path, error_prefix: str = "JSON file"
+) -> dict[str, object]:
     """Load and parse a JSON file with error handling.
 
     :param file_path: Path to the JSON file
     :param error_prefix: Prefix for error messages
-    :return: Parsed JSON as dictionary
+    :returns: Parsed JSON as dictionary
     :raises typer.Exit: If file cannot be loaded or parsed
     """
     try:

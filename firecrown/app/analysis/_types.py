@@ -8,13 +8,14 @@ This is an internal module. Use the public API from firecrown.app.analysis.
 """
 
 import dataclasses
-from enum import StrEnum
 from abc import ABC, abstractmethod
+from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Any
-from pydantic import BaseModel, ConfigDict, PrivateAttr, model_validator
+from typing import Any, ClassVar
+
 import numpy as np
 import pyccl
+from pydantic import BaseModel, ConfigDict, PrivateAttr, model_validator
 
 from firecrown.likelihood import NamedParameters
 from firecrown.modeling_tools import CAMBExtraParams, PoweSpecAmplitudeParameter
@@ -53,7 +54,7 @@ class PriorUniform(BaseModel):
     lower: float
     upper: float
 
-    def model_post_init(self, _, /) -> None:
+    def model_post_init(self, _: Any, /) -> None:
         """Validate that lower < upper."""
         if not self.lower < self.upper:
             raise ValueError("lower must be < upper")
@@ -67,7 +68,7 @@ class PriorGaussian(BaseModel):
     mean: float
     sigma: float
 
-    def model_post_init(self, _, /) -> None:
+    def model_post_init(self, _: Any, /) -> None:
         """Validate that sigma > 0."""
         if not self.sigma > 0:
             raise ValueError("sigma must be > 0")
@@ -132,7 +133,7 @@ class Parameter(BaseModel):
         default_value: float,
         free: bool,
         prior: Prior | None = None,
-    ):
+    ) -> "Parameter":
         """Create Parameter from tuple of values."""
         return cls(
             name=name,
@@ -160,7 +161,7 @@ class Model(BaseModel):
 
     _param_dict: dict[str, Parameter] = PrivateAttr(default_factory=dict)
 
-    def model_post_init(self, context, /) -> None:
+    def model_post_init(self, context: Any, /) -> None:
         """Validate that parameter names are unique.
 
         Creates a dictionary of parameters by name.
@@ -175,7 +176,7 @@ class Model(BaseModel):
     def has_priors(self) -> bool:
         """Check if any parameters have priors defined.
 
-        :return: True if at least one parameter has a prior; False otherwise
+        :returns: True if at least one parameter has a prior; False otherwise
         """
         for param in self.parameters:
             if param.prior is not None:
@@ -188,7 +189,7 @@ class Model(BaseModel):
         If the key has not been used, add it to the set of used keys.
 
         :param key: key
-        :return: value
+        :returns: value
         """
         if key not in self._param_dict:
             raise KeyError(f"Parameter {key} not found in model {self.name}")
@@ -198,7 +199,7 @@ class Model(BaseModel):
         """Return True if the key is in the map, False otherwise.
 
         :param key: key
-        :return: True if the key is in the map, False otherwise
+        :returns: True if the key is in the map, False otherwise
         """
         return key in self._param_dict
 
@@ -256,7 +257,7 @@ class CCLCosmologySpec(Model):
     matter_power_spectrum: str | Any = "halofit"
     extra_parameters: CAMBExtraParams | None = None
 
-    def model_post_init(self, context, /) -> None:
+    def model_post_init(self, context: Any, /) -> None:
         """Validate that all parameters are cosmological."""
         super().model_post_init(context)
         for param in self.parameters:
@@ -278,7 +279,7 @@ class CCLCosmologySpec(Model):
     def to_ccl_cosmology(self) -> pyccl.Cosmology:
         """Convert to CCL cosmology dictionary.
 
-        :return: Dictionary of cosmological parameters for CCL
+        :returns: Dictionary of cosmological parameters for CCL
         """
         args: dict[str, Any] = {}
         assert self._param_dict is not None
@@ -353,6 +354,7 @@ class ConfigGenerator(ABC):
     use_absolute_path: bool
     cosmo_spec: CCLCosmologySpec
     required_cosmology: FrameworkCosmology = FrameworkCosmology.NONLINEAR
+    distance_max_z: float = 4.0
 
     sacc_path: Path | None = None
     factory_source: str | Path | None = None
@@ -397,7 +399,7 @@ def get_path_str(path: Path | str, use_absolute: bool) -> str:
 
     :param path: Path object or string
     :param use_absolute: If True, return absolute path; otherwise return filename only
-    :return: Path string suitable for configuration files
+    :returns: Path string suitable for configuration files
     """
     if isinstance(path, str):
         return path

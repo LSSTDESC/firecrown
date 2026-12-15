@@ -6,16 +6,18 @@ together a :class:`pyccl.Cosmology` object and associated objects.
 
 from __future__ import annotations
 
+import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Collection
 
 import pyccl
 import pyccl.nl_pt
 
-from firecrown.modeling_tools._ccl_types import CCLCalculatorArgs
 from firecrown.modeling_tools._ccl_factory import CCLFactory
-from firecrown.models.cluster import ClusterAbundance, ClusterDeltaSigma
+from firecrown.modeling_tools._ccl_types import CCLCalculatorArgs
 from firecrown.updatable import Updatable, UpdatableCollection
+
+_UNSET = object()
 
 
 class PowerspectrumModifier(Updatable, ABC):
@@ -42,21 +44,38 @@ class ModelingTools(Updatable):
         hm_calculator: None | pyccl.halos.HMCalculator = None,
         cM_relation: None | str = None,
         pk_modifiers: None | Collection[PowerspectrumModifier] = None,
-        cluster_abundance: None | ClusterAbundance = None,
-        cluster_deltasigma: None | ClusterDeltaSigma = None,
         ccl_factory: None | CCLFactory = None,
+        cluster_abundance: object = _UNSET,
+        cluster_deltasigma: object = _UNSET,
+        **_: object,
     ):
+        if cluster_abundance is not _UNSET:
+            warnings.warn(
+                "The cluster_abundance parameter of ModelingTools is deprecated "
+                "and will be removed in a future version. "
+                "Remove this argument from your ModelingTools call.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        if cluster_deltasigma is not _UNSET:
+            warnings.warn(
+                "The cluster_deltasigma parameter of ModelingTools is deprecated "
+                "and will be removed in a future version. "
+                "Remove this argument from your ModelingTools call.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         super().__init__()
         self.ccl_cosmo: None | pyccl.Cosmology = None
         self.pt_calculator: None | pyccl.nl_pt.EulerianPTCalculator = pt_calculator
         self.hm_calculator: None | pyccl.halos.HMCalculator = hm_calculator
         self.cM_relation: None | str = cM_relation
         pk_modifiers = pk_modifiers if pk_modifiers is not None else []
-        self.pk_modifiers: UpdatableCollection = UpdatableCollection(pk_modifiers)
+        self.pk_modifiers: UpdatableCollection[PowerspectrumModifier] = (
+            UpdatableCollection(pk_modifiers)
+        )
         self.powerspectra: dict[str, pyccl.Pk2D] = {}
         self._prepared: bool = False
-        self.cluster_abundance = cluster_abundance
-        self.cluster_deltasigma = cluster_deltasigma
         self.ccl_factory = CCLFactory() if ccl_factory is None else ccl_factory
 
     def add_pk(self, name: str, powerspectrum: pyccl.Pk2D) -> None:
@@ -132,11 +151,6 @@ class ModelingTools(Updatable):
         for pkm in self.pk_modifiers:
             self.add_pk(name=pkm.name, powerspectrum=pkm.compute_p_of_k_z(tools=self))
 
-        if self.cluster_abundance is not None:
-            self.cluster_abundance.update_ingredients(self.ccl_cosmo)
-
-        if self.cluster_deltasigma is not None:
-            self.cluster_deltasigma.update_ingredients(self.ccl_cosmo)
         self._prepared = True
 
     def _reset(self) -> None:

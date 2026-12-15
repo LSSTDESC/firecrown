@@ -2,7 +2,7 @@
 
 from functools import cache
 from itertools import pairwise
-from typing import Annotated, Any, TypedDict, Unpack
+from typing import Annotated, Any, TypedDict, Unpack, overload
 
 import numpy as np
 import numpy.typing as npt
@@ -12,7 +12,7 @@ from scipy.integrate import quad
 from scipy.special import erf, erfc, gamma  # pylint: disable=no-name-in-module
 
 from firecrown.metadata_functions import make_measurements, make_measurements_dict
-from firecrown.metadata_types import Galaxies, InferredGalaxyZDist, Measurement
+from firecrown.metadata_types import Galaxies, TomographicBin, Measurement
 
 
 class BinsType(TypedDict):
@@ -21,7 +21,7 @@ class BinsType(TypedDict):
     Contains bin edges array and photometric redshift scatter parameter.
     """
 
-    edges: npt.NDArray
+    edges: npt.NDArray[np.float64]
     sigma_z: float
 
 
@@ -110,7 +110,7 @@ class ZDistLSSTSRD:
         :param alpha: The alpha parameter of the distribution
         :param beta: The beta parameter of the distribution
         :param z0: The z0 parameter of the distribution
-        :return: A ZDistLSSTSRD object.
+        :returns: A ZDistLSSTSRD object.
         """
         return cls(alpha=alpha, beta=beta, z0=z0, **kwargs)
 
@@ -130,7 +130,7 @@ class ZDistLSSTSRD:
         :param alpha: The alpha parameter of the distribution
         :param beta: The beta parameter of the distribution
         :param z0: The z0 parameter of the distribution
-        :return: A ZDistLSSTSRD object.
+        :returns: A ZDistLSSTSRD object.
         """
         return cls(alpha=alpha, beta=beta, z0=z0, **kwargs)
 
@@ -150,7 +150,7 @@ class ZDistLSSTSRD:
         :param alpha: The alpha parameter of the distribution
         :param beta: The beta parameter of the distribution
         :param z0: The z0 parameter of the distribution
-        :return: A ZDistLSSTSRD object.
+        :returns: A ZDistLSSTSRD object.
         """
         return cls(alpha=alpha, beta=beta, z0=z0, **kwargs)
 
@@ -170,15 +170,25 @@ class ZDistLSSTSRD:
         :param alpha: The alpha parameter of the distribution
         :param beta: The beta parameter of the distribution
         :param z0: The z0 parameter of the distribution
-        :return: A ZDistLSSTSRD object.
+        :returns: A ZDistLSSTSRD object.
         """
         return cls(alpha=alpha, beta=beta, z0=z0, **kwargs)
 
-    def distribution(self, z: npt.NDArray) -> npt.NDArray:
+    @overload
+    def distribution(self, z: float) -> float: ...  # noqa: E704
+
+    @overload
+    def distribution(  # noqa: E704
+        self, z: npt.NDArray[np.float64]
+    ) -> npt.NDArray[np.float64]: ...
+
+    def distribution(
+        self, z: float | npt.NDArray[np.float64]
+    ) -> float | npt.NDArray[np.float64]:
         """Generate the inferred galaxy redshift distribution.
 
         :param z: The redshifts at which to evaluate the distribution
-        :return: The inferred galaxy redshift distribution
+        :returns: The inferred galaxy redshift distribution
         """
         norma = self.alpha / (self.z0 * gamma((1.0 + self.beta) / self.alpha))
 
@@ -191,12 +201,12 @@ class ZDistLSSTSRD:
 
         :param sigma_z: The resolution parameter
         :param zp: The photometric redshift
-        :return: The Gaussian distribution
+        :returns: The Gaussian distribution
         """
         sqrt_2 = np.sqrt(2.0)
         sqrt_2pi = np.sqrt(2.0 * np.pi)
 
-        def integrand(z):
+        def integrand(z: float) -> float | np.floating[Any]:
             lsigma_z = sigma_z * (1.0 + z)
             return (
                 self.distribution(z)
@@ -215,7 +225,7 @@ class ZDistLSSTSRD:
         :param zpu: The upper bound of the integration
         :param sigma_z: The resolution parameter
         :param z: The redshifts at which to evaluate the distribution
-        :return: The integrated distribution
+        :returns: The integrated distribution
         """
         denom = np.sqrt(2.0) * sigma_z * (1.0 + z)
         if (z - zpu) > 0.0:
@@ -230,8 +240,8 @@ class ZDistLSSTSRD:
         return (erf((z - zpl) / denom) - erf((z - zpu) / denom)) / erfc(-z / denom)
 
     def _integrated_gaussian(
-        self, zpl: float, zpu: float, sigma_z: float, z: npt.NDArray
-    ) -> npt.NDArray:
+        self, zpl: float, zpu: float, sigma_z: float, z: npt.NDArray[np.float64]
+    ) -> npt.NDArray[np.float64]:
         """Generate the integrated Gaussian distribution."""
         denom = np.sqrt(2.0) * sigma_z * (1.0 + z)
         result = np.zeros_like(denom)
@@ -261,10 +271,10 @@ class ZDistLSSTSRD:
         NumCosmo.
 
         :param sigma_z: The resolution parameter
-        :return: The inferred galaxy redshift distribution
+        :returns: The inferred galaxy redshift distribution
         """
 
-        def m2lndist(z, _):
+        def m2lndist(z: float, _: object) -> float:
             return -2.0 * np.log(
                 self.distribution_zp(z, sigma_z) + self.autoknots_abstol
             )
@@ -293,10 +303,10 @@ class ZDistLSSTSRD:
         Computes the distribution without the convolution with the Gaussian.
         That is, the true redshift distribution.
 
-        :return: The inferred galaxy redshift distribution
+        :returns: The inferred galaxy redshift distribution
         """
 
-        def m2lndist(z, _):
+        def m2lndist(z: float, _: object) -> float:
             return -2.0 * np.log(self.distribution(z) + self.autoknots_abstol)
 
         s = Ncm.SplineCubicNotaknot()
@@ -323,7 +333,7 @@ class ZDistLSSTSRD:
         sigma_z: float,
         last_z: float,
         use_true_distribution: bool = False,
-    ) -> npt.NDArray:
+    ) -> npt.NDArray[np.float64]:
         """Generate equal area bins for the distribution.
 
         In order to compute the bin edges, the convolution of the distribution
@@ -338,7 +348,7 @@ class ZDistLSSTSRD:
         :param last_z: The last redshift to consider
         :param use_true_distribution: Whether to use the true distribution
 
-        :return: The bin edges
+        :returns: The bin edges
         """
         if use_true_distribution:
             stats = self.compute_true_distribution()
@@ -357,10 +367,10 @@ class ZDistLSSTSRD:
         zpl: float,
         zpu: float,
         sigma_z: float,
-        z: npt.NDArray,
+        z: npt.NDArray[np.float64],
         name: str,
         measurements: set[Measurement],
-    ) -> InferredGalaxyZDist:
+    ) -> TomographicBin:
         """Generate the inferred galaxy redshift distribution in bins.
 
         :param zpl: The lower bound of the integration
@@ -370,10 +380,10 @@ class ZDistLSSTSRD:
         :param name: The name of the distribution
         :param measurements: The set of measurements of the distribution
 
-        :return: The inferred galaxy redshift distribution
+        :returns: The inferred galaxy redshift distribution
         """
 
-        def _P(z, _):
+        def _P(z: float, _: object) -> float:
             """A local closure.
 
             Used to create a function that captures the ZDistLSSTSRD state and
@@ -411,7 +421,7 @@ class ZDistLSSTSRD:
                 / norma
             )
 
-        return InferredGalaxyZDist(
+        return TomographicBin(
             bin_name=name, z=z_knots, dndz=dndz, measurements=measurements
         )
 
@@ -425,7 +435,7 @@ class LinearGrid1D(BaseModel):
     end: float
     num: int
 
-    def generate(self) -> npt.NDArray:
+    def generate(self) -> npt.NDArray[np.float64]:
         """Generate the 1D linear grid."""
         return np.linspace(self.start, self.end, self.num)
 
@@ -437,7 +447,7 @@ class RawGrid1D(BaseModel):
 
     values: list[float]
 
-    def generate(self) -> npt.NDArray:
+    def generate(self) -> npt.NDArray[np.float64]:
         """Generate the 1D grid."""
         return np.array(self.values)
 
@@ -459,11 +469,11 @@ class ZDistLSSTSRDBin(BaseModel):
 
     @field_serializer("measurements")
     @classmethod
-    def serialize_measurements(cls, value: set[Measurement]) -> list[dict]:
+    def serialize_measurements(cls, value: set[Measurement]) -> list[dict[str, str]]:
         """Serialize the Measurement."""
         return make_measurements_dict(value)
 
-    def generate(self, zdist: ZDistLSSTSRD) -> InferredGalaxyZDist:
+    def generate(self, zdist: ZDistLSSTSRD) -> TomographicBin:
         """Generate the inferred galaxy redshift distribution in bins."""
         return zdist.binned_distribution(
             zpl=self.zpl,
@@ -489,7 +499,7 @@ class ZDistLSSTSRDBinCollection(BaseModel):
     autoknots_reltol: float = 1.0e-4
     autoknots_abstol: float = 1.0e-15
 
-    def generate(self) -> list[InferredGalaxyZDist]:
+    def generate(self) -> list[TomographicBin]:
         """Generate the inferred galaxy redshift distributions in bins."""
         zdist = ZDistLSSTSRD(
             alpha=self.alpha,

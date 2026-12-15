@@ -60,8 +60,7 @@ def display_class_attributes(cls: type[Any]) -> None:
 
     Formatted for syntax highlighting in Quarto/Jupyter.
 
-    Args:
-        cls: The class to display
+    :param cls: The class to display.
     """
     try:
         code_str = _build_class_code(cls)
@@ -85,8 +84,7 @@ def display_class_without_markdown(cls: type[Any]) -> None:
     Same as display_class_attributes but outputs plain code without
     markdown wrapper for syntax highlighting.
 
-    Args:
-        cls: The class to display
+    :param cls: The class to display.
     """
     try:
         code_str = _build_class_code(cls)
@@ -113,7 +111,7 @@ def main(
     no_markdown: bool = typer.Option(
         False, "--no-markdown", help="Output plain code without markdown code blocks"
     ),
-):
+) -> None:
     """Display class definitions with attributes and decorators.
 
     This tool inspects Python classes and displays their definitions
@@ -131,7 +129,7 @@ def main(
         try:
             cls = import_class_from_path(console, class_name)
             if len(class_names) > 1:
-                print(f"\n{'=' * 60}")
+                print(f"\n{"=" * 60}")
                 richprint(f"Class: {class_name}")
                 richprint("=" * 60)
             display_class_attributes_func(cls)

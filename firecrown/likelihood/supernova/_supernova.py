@@ -8,10 +8,10 @@ import pyccl
 import sacc
 from sacc.tracers import MiscTracer
 
-from firecrown.updatable import register_new_updatable_parameter
 from firecrown.data_types import DataVector, TheoryVector
-from firecrown.likelihood._base import Statistic
+from firecrown.likelihood_base import Statistic
 from firecrown.modeling_tools import ModelingTools
+from firecrown.updatable import register_new_updatable_parameter
 
 SNIA_DEFAULT_M = -19.2
 
@@ -69,7 +69,7 @@ class Supernova(Statistic):
     def get_data_vector(self) -> DataVector:
         """Return the data vector; raise exception if there is none.
 
-        :return: The data vector.
+        :returns: The data vector.
         """
         assert self.data_vector is not None
         return self.data_vector
@@ -78,7 +78,7 @@ class Supernova(Statistic):
         """Compute SNIa distance statistic using CCL.
 
         :param tools: the modeling tools used to compute the theory vector.
-        :return: The computed theory vector.
+        :returns: The computed theory vector.
         """
         ccl_cosmo = tools.get_ccl_cosmology()
         prediction = self.M + pyccl.distance_modulus(ccl_cosmo, self.a)

@@ -6,8 +6,8 @@ import pyccl
 import sacc
 from pydantic import BaseModel, ConfigDict, PrivateAttr
 
-from firecrown.likelihood._base import Source, Tracer
-from firecrown.metadata_types import InferredGalaxyZDist, TypeSource
+from firecrown.likelihood_base import Source, Tracer
+from firecrown.metadata_types import ProjectedField, CMBLensing, TypeSource
 from firecrown.modeling_tools import ModelingTools
 
 
@@ -68,7 +68,9 @@ class CMBConvergence(Source):
             raise RuntimeError("current_tracer_args is not initialized")
         return current_args.scale
 
-    def create_tracers(self, tools: ModelingTools):
+    def create_tracers(
+        self, tools: ModelingTools
+    ) -> tuple[list[Tracer], CMBConvergenceArgs]:
         """Create the CMB convergence tracer."""
         ccl_cosmo = tools.get_ccl_cosmology()
         tracer_args = self.tracer_args
@@ -109,18 +111,19 @@ class CMBConvergenceFactory(BaseModel):
     z_source: float = 1100.0
     scale: float = 1.0
 
-    def model_post_init(self, _, /) -> None:
+    def model_post_init(self, _: object, /) -> None:
         """Initialize the CMBConvergenceFactory."""
         self._cache: dict[int, CMBConvergence] = {}
 
-    def create(self, inferred_galaxy_zdist: InferredGalaxyZDist) -> CMBConvergence:
+    def create(self, cmb_tracer: ProjectedField) -> CMBConvergence:
         """Create a CMBConvergence object with the given inferred galaxy z distribution.
 
-        :param inferred_galaxy_zdist: the inferred galaxy redshift distribution
-        :return: a fully initialized CMBConvergence object
+        :param cmb_tracer: the inferred galaxy redshift distribution
+        :returns: a fully initialized CMBConvergence object
         """
+        assert isinstance(cmb_tracer, CMBLensing)
         # Use the bin_name as the tracer identifier
-        sacc_tracer = inferred_galaxy_zdist.bin_name
+        sacc_tracer = cmb_tracer.bin_name
         tracer_id = hash(sacc_tracer)
 
         if tracer_id in self._cache:
@@ -137,7 +140,7 @@ class CMBConvergenceFactory(BaseModel):
         """Create a CMBConvergence object from metadata only.
 
         :param sacc_tracer: the name of the tracer
-        :return: a fully initialized CMBConvergence object
+        :returns: a fully initialized CMBConvergence object
         """
         tracer_id = hash(sacc_tracer)
         if tracer_id in self._cache:

@@ -8,13 +8,16 @@ likelihood from SACC data.
 from pathlib import Path
 
 import firecrown.likelihood.supernova as sn
-from firecrown.likelihood import NamedParameters, ConstGaussian
+from firecrown.likelihood import ConstGaussian, NamedParameters
 from firecrown.likelihood.factories import load_sacc_data
-from firecrown.modeling_tools import ModelingTools
-from firecrown.modeling_tools import CCLFactory, PoweSpecAmplitudeParameter
+from firecrown.modeling_tools import (
+    CCLFactory,
+    ModelingTools,
+    PoweSpecAmplitudeParameter,
+)
 
 
-def build_likelihood(params: NamedParameters):
+def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTools]:
     """Build a supernova SRD likelihood.
 
     Creates a Gaussian likelihood for supernova analysis with:
@@ -25,7 +28,7 @@ def build_likelihood(params: NamedParameters):
     - sacc_file: Path to SACC data file
 
     :param params: Named parameters containing configuration
-    :return: Configured ConstGaussian likelihood object
+    :returns: Configured ConstGaussian likelihood object
     :raises ValueError: If required parameters are missing
     :raises FileNotFoundError: If SACC file does not exist
     """

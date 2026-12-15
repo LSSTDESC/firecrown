@@ -7,7 +7,7 @@ project:
     - development_example.qmd
     - intro_article.qmd
     - two_point_framework.qmd
-    - inferred_zdist.qmd
+    - tomographic_bin.qmd
     - inferred_zdist_generators.qmd
     - inferred_zdist_serialization.qmd
     - two_point_generators.qmd
@@ -18,6 +18,8 @@ project:
     - two_point_scale_cuts.qmd
     - two_point_integration.qmd
     - systematics.qmd
+    - cookbook/index.qmd
+    - cookbook/two_point_cells.qmd
 
 website:
   title: "Firecrown Tutorial Documents"
@@ -28,6 +30,10 @@ website:
       - text: "Main Documentation"
         href: ../index.html
         icon: book
+      - text: "Tutorials"
+        href: intro_article.qmd
+      - text: "Cookbook"
+        href: cookbook/index.qmd
       - about.qmd
   sidebar:
       style: "docked"
@@ -40,12 +46,12 @@ website:
           contents:
             - section: "Tomographic Bins"
               contents:
-                - href: inferred_zdist.qmd
-                  text: "Distributions"
+                - href: tomographic_bin.qmd
+                  text: "Inferred Redshift Distributions"
                 - href: inferred_zdist_generators.qmd
-                  text: "Distribution Generators"
+                  text: "Redshift Distribution Generators"
                 - href: inferred_zdist_serialization.qmd
-                  text: "Serialization"
+                  text: "Redshift Distribution Serialization"
             - section: "Two-Point"
               contents:
                 - href: two_point_framework.qmd
@@ -64,6 +70,11 @@ website:
                   text: "Scale Cuts"
                 - href: two_point_integration.qmd
                   text: "Integration Methods"
+        - section: "Cookbook"
+          href: cookbook/index.qmd
+          contents:
+            - href: cookbook/two_point_cells.qmd
+              text: "3x2pt Angular Power Spectra"
         - section: "Firecrown on GitHub"
           contents:
             - text: "Source Code"
@@ -85,7 +96,6 @@ format:
 
 reference-location: margin
 citation-location: margin
-subtitle: "version 1.15.0a0"
 authors:
   - Marc Paterno
   - Sandro Vitenti

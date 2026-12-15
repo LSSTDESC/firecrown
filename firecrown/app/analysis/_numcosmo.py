@@ -12,25 +12,28 @@ A_s).
 This is an internal module. Use the public API from firecrown.app.analysis.
 """
 
-import multiprocessing as mp
-import re
-from typing import assert_never, Any
-from pathlib import Path
-import os
 import dataclasses
-import numpy as np
-from numcosmo_py import Ncm, Nc
+import multiprocessing as mp
+import os
+import re
+from pathlib import Path
+from typing import Any, assert_never
+
 import numcosmo_py.external.cosmosis as nc_cosmosis
+import numpy as np
+from numcosmo_py import Nc, Ncm
 from numcosmo_py.helper import register_model_class
-from firecrown.connector.numcosmo.numcosmo import NumCosmoFactory
+
+from firecrown.connector.numcosmo import NumCosmoFactory
 from firecrown.likelihood import NamedParameters
+
 from ._types import (
-    Model,
-    Parameter,
-    Frameworks,
+    CCLCosmologySpec,
     ConfigGenerator,
     FrameworkCosmology,
-    CCLCosmologySpec,
+    Frameworks,
+    Model,
+    Parameter,
     Prior,
     PriorGaussian,
     PriorUniform,
@@ -93,7 +96,7 @@ def _create_mapping(options: ConfigOptions) -> nc_cosmosis.MappingNumCosmo | Non
 
     :param options: Configuration options containing required_cosmology,
         distance_max_z, and reltol
-    :return: Configured NumCosmo mapping or None if computation not needed
+    :returns: Configured NumCosmo mapping or None if computation not needed
     """
     match options.required_cosmology:
         case FrameworkCosmology.NONE:
@@ -141,7 +144,7 @@ def _create_factory(
     :param build_parameters: Parameters passed to likelihood factory builder
     :param mapping: NumCosmo CLASS cosmology mapping (or None for no cosmology)
     :param model_list: List of model names to register with factory
-    :return: Initialized NumCosmo factory instance
+    :returns: Initialized NumCosmo factory instance
     """
     cwd = os.getcwd()
     try:
@@ -202,7 +205,7 @@ def _param_to_nc_dict(
 
     :param param: Parameter specification with bounds, default, and flags
     :param param_scale: Optional scale factors indexed by parameter name
-    :return: Parameter configuration dictionary for NumCosmo
+    :returns: Parameter configuration dictionary for NumCosmo
     """
     param_scale = param_scale or {}
     scale = param_scale.get(param.name, 1.0)
@@ -438,14 +441,14 @@ def _setup_cosmology(
 
     assert mapping is not None
 
-    cosmo = Nc.HICosmoDECpl(
-        massnu_length=options.cosmo_spec.get_num_massive_neutrinos()
-    )
-    cosmo.omega_x2omega_k()
     prim = Nc.HIPrimPowerLaw.new()  # pylint: disable=no-value-for-parameter
     reion = Nc.HIReionCamb.new()  # pylint: disable=no-value-for-parameter
-    cosmo.add_submodel(prim)
-    cosmo.add_submodel(reion)
+    cosmo = Nc.HICosmoDECpl(
+        massnu_length=options.cosmo_spec.get_num_massive_neutrinos(),
+        prim=prim,
+        reion=reion,
+    )
+    cosmo.omega_x2omega_k()
     mset.set(cosmo)
 
     _set_standard_params(options, mset, cosmo, prim, reion, priors)
@@ -460,13 +463,14 @@ def _to_pascal(s: str) -> str:
     Splits on non-alphanumeric characters and capitalizes first letter of each part
     while preserving case of remaining characters.
 
-    Examples:
-        - 'intrinsic_alignment' → 'IntrinsicAlignment'
-        - 'ia_model_v1' → 'IaModelV1'
-        - 'shear_bias_multiplicative' → 'ShearBiasMultiplicative'
+    Example transformations::
+
+        intrinsic_alignment -> IntrinsicAlignment
+        ia_model_v1 -> IaModelV1
+        shear_bias_multiplicative -> ShearBiasMultiplicative
 
     :param s: Input string (typically model or parameter name)
-    :return: PascalCase formatted string
+    :returns: PascalCase formatted string
     """
     parts = re.split(r"[^A-Za-z0-9]+", s)
     return "".join(p[0].upper() + p[1:] for p in parts if p)
@@ -486,7 +490,7 @@ def _setup_models(
     :param options: Configuration options containing models list
     :param mset: NumCosmo model set (modified in-place)
     :param priors: Prior list (modified in-place for model parameter priors)
-    :return: ObjDictStr mapping model names to builder objects
+    :returns: ObjDictStr mapping model names to builder objects
     """
     model_builders = Ncm.ObjDictStr.new()  # pylint: disable=no-value-for-parameter
 
@@ -509,6 +513,7 @@ def _setup_models(
         fc_model = FirecrownModel()
         mset.set(fc_model)
         for parameter in model.parameters:
+            fc_model.param_set_desc(parameter.name, _param_to_nc_dict(parameter))
             if parameter.prior is not None:
                 _add_prior(
                     priors,
@@ -526,12 +531,12 @@ def _create_dataset(numcosmo_factory: NumCosmoFactory) -> Ncm.Dataset:
     container for use in likelihood calculations.
 
     :param numcosmo_factory: Firecrown factory with likelihood data
-    :return: NumCosmo dataset wrapper
+    :returns: NumCosmo dataset wrapper
     """
     dataset = Ncm.Dataset.new()  # pylint: disable=no-value-for-parameter
     firecrown_data = numcosmo_factory.get_data()
-    assert isinstance(firecrown_data, Ncm.DataGaussCov)
-    firecrown_data.set_size(0)
+    if isinstance(firecrown_data, Ncm.DataGaussCov):
+        firecrown_data.set_size(0)
     dataset.append_data(firecrown_data)
     return dataset
 
@@ -544,7 +549,7 @@ def _create_likelihood(dataset: Ncm.Dataset, priors: list[Ncm.Prior]) -> Ncm.Lik
 
     :param dataset: NumCosmo dataset with observations
     :param priors: Prior constraints on parameters
-    :return: NumCosmo likelihood combining data and priors
+    :returns: NumCosmo likelihood combining data and priors
     """
     likelihood = Ncm.Likelihood.new(dataset)
     for prior in priors:
@@ -562,7 +567,7 @@ def _setup_experiment(options: ConfigOptions) -> tuple[Ncm.ObjDictStr, Ncm.ObjDi
     bundles them for cleaner function signatures.
 
     :param options: Configuration options with all necessary parameters
-    :return: Tuple of (experiment config dict, model builders dict)
+    :returns: Tuple of (experiment config dict, model builders dict)
     """
     mapping = _create_mapping(options)
     factory = _create_factory(
@@ -595,7 +600,7 @@ def _write_config_worker(options: ConfigOptions) -> int:
     multiprocessing context without serialization issues.
 
     :param options: Configuration options with all necessary parameters
-    :return: Exit code (0 for success)
+    :returns: Exit code (0 for success)
     """
     Ncm.cfg_init()  # pylint: disable=no-value-for-parameter
 
@@ -640,6 +645,7 @@ class NumCosmoConfigGenerator(ConfigGenerator):
             self.use_absolute_path,
             self.required_cosmology,
             self.prefix,
+            distance_max_z=self.distance_max_z,
         )
         ctx = mp.get_context("spawn")
         proc = ctx.Process(target=_write_config_worker, args=(config_options,))

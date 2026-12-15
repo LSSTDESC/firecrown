@@ -1,26 +1,27 @@
 """Functions for extracting two-point metadata from SACC objects."""
 
 import warnings
+
 import numpy as np
 import numpy.typing as npt
 import sacc
 from sacc.data_types import required_tags
 
 import firecrown.metadata_types as mdt
-from firecrown.metadata_functions._type_defs import (
-    TwoPointRealIndex,
-    TwoPointHarmonicIndex,
-)
-from firecrown.metadata_functions._matching import make_two_point_xy
 from firecrown.metadata_functions._combination_utils import (
     make_all_photoz_bin_combinations,
 )
+from firecrown.metadata_functions._matching import make_two_point_xy
+from firecrown.metadata_functions._type_defs import (
+    TwoPointHarmonicIndex,
+    TwoPointRealIndex,
+)
 
 
-def extract_all_tracers_inferred_galaxy_zdists(
+def extract_all_tracers_tomographic_bins(
     sacc_data: sacc.Sacc,
     allow_mixed_types: bool = False,
-) -> list[mdt.InferredGalaxyZDist]:
+) -> list[mdt.TomographicBin]:
     """Extracts the two-point function metadata from a Sacc object.
 
     The Sacc object contains a set of tracers (one-dimensional bins) and data
@@ -44,7 +45,7 @@ def extract_all_tracers_inferred_galaxy_zdists(
                 )
 
     return [
-        mdt.InferredGalaxyZDist(
+        mdt.TomographicBin(
             bin_name=tracer.name,
             z=tracer.z,
             dndz=tracer.nz,
@@ -53,6 +54,75 @@ def extract_all_tracers_inferred_galaxy_zdists(
         for tracer in tracers
         if isinstance(tracer, sacc.tracers.NZTracer)
     ]
+
+
+# Backwards compatibility: expose the legacy name
+extract_all_tracers_inferred_galaxy_zdists = extract_all_tracers_tomographic_bins
+
+_DEFAULT_CMB_Z_LSS = 1100.0
+
+
+def extract_all_tracers_projected_fields(
+    sacc_data: sacc.Sacc,
+    allow_mixed_types: bool = False,
+) -> list[mdt.ProjectedField]:
+    """Extracts the two-point function metadata from a Sacc object.
+
+    Each SACC ``NZTracer`` is returned as a ``TomographicBin`` and each SACC
+    ``MapTracer`` is returned as a ``CMBLensing``. The ``z_lss`` value for a
+    ``CMBLensing`` is read from the tracer's ``metadata`` dictionary (key
+    ``"z_lss"``), falling back to the standard last-scattering redshift
+    (1100.0) if not present. Any other tracer type is ignored.
+
+    SACC has a single generic ``MapTracer`` class for every projected
+    (map-based) field, so the tracer object itself cannot say whether it
+    represents CMB convergence, an ISW temperature map, or some other map
+    measurement. Today ``MapTracer`` is only ever associated with the
+    ``CMB.CONVERGENCE`` measurement, so every ``MapTracer`` is unconditionally
+    wrapped as ``CMBLensing``. Once a second measurement is associated with
+    ``MapTracer`` (e.g. an ISW map), this dispatch should be upgraded to key
+    off the SACC tracer type together with the data type / ``Measurement``
+    already discovered for that tracer by :func:`extract_all_measured_types`
+    (via ``tracer_types``), returning the matching
+    :class:`~firecrown.metadata_types.ProjectedField` implementation for it.
+
+    See also: :func:`extract_all_tracers_tomographic_bins`.
+    """
+    tracers: list[sacc.tracers.BaseTracer] = sacc_data.tracers.values()
+    tracer_types, _ = extract_all_measured_types(
+        sacc_data, allow_mixed_types=allow_mixed_types
+    )
+    for tracer in tracers:
+        if isinstance(tracer, (sacc.tracers.NZTracer, sacc.tracers.MapTracer)):
+            if (tracer.name not in tracer_types) or (
+                len(tracer_types[tracer.name]) == 0
+            ):
+                raise ValueError(
+                    f"Tracer {tracer.name} does not have data points "
+                    f"associated with it. Inconsistent SACC object."
+                )
+
+    projected_fields: list[mdt.ProjectedField] = []
+    for tracer in tracers:
+        if isinstance(tracer, sacc.tracers.NZTracer):
+            projected_fields.append(
+                mdt.TomographicBin(
+                    bin_name=tracer.name,
+                    z=tracer.z,
+                    dndz=tracer.nz,
+                    measurements=tracer_types[tracer.name],
+                )
+            )
+        elif isinstance(tracer, sacc.tracers.MapTracer):
+            projected_fields.append(
+                mdt.CMBLensing(
+                    bin_name=tracer.name,
+                    z_lss=tracer.metadata.get("z_lss", _DEFAULT_CMB_Z_LSS),
+                    measurements=tracer_types[tracer.name],
+                )
+            )
+
+    return projected_fields
 
 
 def _sacc_convention_warning(
@@ -85,7 +155,7 @@ def _sacc_convention_warning(
     :param data_type: The SACC data type string (e.g., 'galaxy_shear_xi_plus').
     :param a: The first measurement type associated with tracer1.
     :param b: The second measurement type associated with tracer2.
-    :return: A formatted warning message explaining the issue and next steps.
+    :returns: A formatted warning message explaining the issue and next steps.
     """
     return f"""
 SACC Convention Violation Detected (DEPRECATED AUTO-FIX)
@@ -125,7 +195,7 @@ def _extract_data_types_from_sacc(
     """Extract all unique (data_type, tracer1, tracer2) tuples from SACC data points.
 
     :param sacc_data: The SACC object to extract from.
-    :return: Set of (data_type, tracer1, tracer2) tuples.
+    :returns: Set of (data_type, tracer1, tracer2) tuples.
     """
     data_points = sacc_data.get_data_points()
     return {
@@ -141,7 +211,7 @@ def _initialize_tracer_types(
     """Initialize tracer_types dictionary with empty sets for all tracers.
 
     :param all_data_types: Set of (data_type, tracer1, tracer2) tuples.
-    :return: Dictionary mapping tracer names to empty measurement sets.
+    :returns: Dictionary mapping tracer names to empty measurement sets.
     """
     tracer_types: dict[str, set[mdt.Measurement]] = {}
     for _, tracer1, tracer2 in all_data_types:
@@ -183,7 +253,7 @@ def _should_swap_tracers_for_convention(
     :param tracer_types: Current detected types for all tracers.
     :param tracer1: Name of first tracer.
     :param tracer2: Name of second tracer.
-    :return: True if swapping would reduce mixing, False otherwise.
+    :returns: True if swapping would reduce mixing, False otherwise.
     """
     # Count new types in original configuration
     n_original = len({a} | tracer_types[tracer1]) + len({b} | tracer_types[tracer2])
@@ -245,7 +315,7 @@ def _validate_tracer_types(
         if has_mixed and not allow_mixed_types:
             raise ValueError(
                 f"Tracer '{tracer}' has multiple measurement types: "
-                f"[{', '.join(list_types)}]. This may indicate inconsistent labeling "
+                f"[{", ".join(list_types)}]. This may indicate inconsistent labeling "
                 f"in the SACC file/object. If this is intentional (mixed-type "
                 f"measurements), set allow_mixed_types=True. Otherwise, please verify "
                 f"that measurements were correctly associated with tracers. See the "
@@ -271,7 +341,7 @@ def _check_tracer_swap_needed(
     :param tracer_types: Dictionary mapping tracer names to their measurement types.
     :param combo: Tuple of (tracer1_name, tracer2_name).
     :param allow_mixed_types: Whether to allow mixed-type measurements.
-    :return: True if tracers should be swapped, False otherwise.
+    :returns: True if tracers should be swapped, False otherwise.
     """
     return (
         (not allow_mixed_types)
@@ -334,7 +404,7 @@ def extract_all_measured_types(
         If False (default), raises an error when a tracer has multiple measurement
         types (unless auto-corrected). If True, allows mixed-type measurements without
         error.
-    :return: Dictionary mapping tracer names to sets of Measurement types associated
+    :returns: Dictionary mapping tracer names to sets of Measurement types associated
         with that tracer.
     :raises ValueError: If a tracer has multiple measurement types and
         allow_mixed_types=False (after attempting auto-correction).
@@ -461,19 +531,23 @@ def extract_all_harmonic_metadata(
     allowed_data_type: None | list[str] = None,
     allow_mixed_types: bool = False,
     bin_pair_selector: None | mdt.BinPairSelector = None,
+    normalize: bool = True,
 ) -> list[mdt.TwoPointHarmonic]:
     """Extract two-point harmonic-space metadata and data from a SACC file.
 
     :param sacc_data: The SACC object containing tracers and data points.
     :param allowed_data_type: Optional list of SACC data type strings to include.
         If None, all harmonic-space data types are extracted.
+    :param allow_mixed_types: If True, allow extraction when tracers contain mixed
+        measurement types; otherwise require consistent tracer measurement typing.
     :param bin_pair_selector: Optional selector to filter which bin pairs to include.
         If None, all valid bin pairs are returned.
-    :return: List of TwoPointHarmonic objects with metadata and ell values.
+    :param normalize: If True, normalize the window function weights to sum to 1.
+    :returns: List of TwoPointHarmonic objects with metadata and ell values.
     """
-    inferred_galaxy_zdists_dict = {
-        igz.bin_name: igz
-        for igz in extract_all_tracers_inferred_galaxy_zdists(
+    projected_fields_dict = {
+        projected_field.bin_name: projected_field
+        for projected_field in extract_all_tracers_projected_fields(
             sacc_data, allow_mixed_types
         )
     }
@@ -485,7 +559,7 @@ def extract_all_harmonic_metadata(
         tracer_names = cell_index["tracer_names"]
         dt = cell_index["data_type"]
 
-        XY = make_two_point_xy(inferred_galaxy_zdists_dict, tracer_names, dt)
+        XY = make_two_point_xy(projected_fields_dict, tracer_names, dt)
 
         # Apply bin pair selector if provided
         if bin_pair_selector is not None:
@@ -501,7 +575,9 @@ def extract_all_harmonic_metadata(
             return_cov=False,
             return_ind=True,
         )
-        ells, weights, window_ells = maybe_enforce_window(ells, indices, sacc_data)
+        ells, weights, window_ells = maybe_enforce_window(
+            ells, indices, sacc_data, normalize
+        )
 
         result.append(
             mdt.TwoPointHarmonic(
@@ -528,11 +604,11 @@ def extract_all_real_metadata(
         If None, all real-space data types are extracted.
     :param bin_pair_selector: Optional selector to filter which bin pairs to include.
         If None, all valid bin pairs are returned.
-    :return: List of TwoPointReal objects with metadata and theta values.
+    :returns: List of TwoPointReal objects with metadata and theta values.
     """
-    inferred_galaxy_zdists_dict = {
-        igz.bin_name: igz
-        for igz in extract_all_tracers_inferred_galaxy_zdists(
+    projected_fields_dict = {
+        projected_field.bin_name: projected_field
+        for projected_field in extract_all_tracers_projected_fields(
             sacc_data, allow_mixed_types
         )
     }
@@ -544,7 +620,7 @@ def extract_all_real_metadata(
         tracer_names = real_index["tracer_names"]
         dt = real_index["data_type"]
 
-        XY = make_two_point_xy(inferred_galaxy_zdists_dict, tracer_names, dt)
+        XY = make_two_point_xy(projected_fields_dict, tracer_names, dt)
 
         # Apply bin pair selector if provided
         if bin_pair_selector is not None:
@@ -573,12 +649,12 @@ def extract_all_photoz_bin_combinations(
     :param sacc_data: The SACC object containing tracers and data points.
     :param bin_pair_selector: Optional selector to filter which bin pairs to include.
         If None, all valid bin pairs are returned.
-    :return: List of TwoPointXY objects representing valid bin pair combinations.
+    :returns: List of TwoPointXY objects representing valid bin pair combinations.
     """
-    inferred_galaxy_zdists = extract_all_tracers_inferred_galaxy_zdists(
+    projected_fields = extract_all_tracers_projected_fields(
         sacc_data, allow_mixed_types
     )
-    bin_combinations = make_all_photoz_bin_combinations(inferred_galaxy_zdists)
+    bin_combinations = make_all_photoz_bin_combinations(projected_fields)
 
     if bin_pair_selector is not None:
         bin_combinations = [
@@ -593,16 +669,18 @@ def extract_all_photoz_bin_combinations(
 
 
 def extract_window_function(
-    sacc_data: sacc.Sacc, indices: npt.NDArray[np.int64]
+    sacc_data: sacc.Sacc, indices: npt.NDArray[np.int64], normalize: bool = True
 ) -> tuple[None | npt.NDArray[np.int64], None | npt.NDArray[np.float64]]:
     """Extract ells and weights for a window function.
 
-    :params sacc_data: the Sacc object from which we read.
-    :params indices: the indices of the data points in the Sacc object which
+    :param sacc_data: the Sacc object from which we read.
+    :param indices: the indices of the data points in the Sacc object which
         are computed by the window function.
-    :return: the ells and weights of the window function that match the
+    :param normalize: if True, normalize the window function weights to sum to 1.
+    :returns: the ells and weights of the window function that match the
        given indices from a sacc object, or a tuple of (None, None)
        if the indices represent the measured Cells directly.
+    :raises ValueError: if any window function column has zero total weight.
     """
     with warnings.catch_warnings():
         warnings.filterwarnings(
@@ -613,23 +691,48 @@ def extract_window_function(
     if bandpower_window is None:
         return None, None
     ells = bandpower_window.values
-    weights = bandpower_window.weight / bandpower_window.weight.sum(axis=0)
+
+    # Check for zero-weight columns
+    weight_sums = bandpower_window.weight.sum(axis=0)
+    zero_weight_indices = np.where(np.isclose(weight_sums, 0.0))[0]
+    if len(zero_weight_indices) > 0:
+        raise ValueError(
+            f"Window function has zero total weight for column(s) at index/indices: "
+            f"{zero_weight_indices.tolist()}. Each window function column must have "
+            f"non-zero total weight."
+        )
+
+    if normalize:
+        weights = bandpower_window.weight / weight_sums
+    else:
+        weights = bandpower_window.weight
     return ells, weights
 
 
 def maybe_enforce_window(
-    ells: npt.NDArray, indices: npt.NDArray[np.int64], sacc_data: sacc.Sacc
-) -> tuple[npt.NDArray[np.int64], None | npt.NDArray[np.float64], None | npt.NDArray]:
+    ells: npt.NDArray[np.int64],
+    indices: npt.NDArray[np.int64],
+    sacc_data: sacc.Sacc,
+    normalize: bool = True,
+) -> tuple[
+    npt.NDArray[np.int64],
+    None | npt.NDArray[np.float64],
+    None | npt.NDArray[np.float64],
+]:
     """Possibly enforce a window function on the given ells.
 
     :param ells: The original ell values.
     :param indices: The indices of the data points in the SACC object.
     :param sacc_data: The SACC object containing the data.
-    :return: A tuple containing the possibly replaced ells and the window weights.
+    :param normalize: if True, normalize the window function weights to sum to 1.
+    :returns: A tuple containing the possibly replaced ells, the window weights, and
+        `window_ells`, the original ell grid used by the window (or None if no window
+        function is applied).
     """
-    replacement_ells, weights = extract_window_function(sacc_data, indices)
+    replacement_ells, weights = extract_window_function(sacc_data, indices, normalize)
+    window_ells: None | npt.NDArray[np.float64]
     if replacement_ells is not None:
-        window_ells = ells
+        window_ells = ells.astype(np.float64)
         ells = replacement_ells
     else:
         window_ells = None

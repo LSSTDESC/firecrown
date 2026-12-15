@@ -10,20 +10,21 @@ Omega_c → omch2 × h²) to match Cobaya/CAMB conventions.
 This is an internal module. Use the public API from firecrown.app.analysis.
 """
 
-from typing import Any, assert_never
-from pathlib import Path
 import dataclasses
+from pathlib import Path
+from typing import Any, assert_never
 
 import yaml
 
 import firecrown.connector.cobaya.likelihood
 from firecrown.likelihood import NamedParameters
+
 from ._types import (
-    Model,
-    Frameworks,
+    CCLCosmologySpec,
     ConfigGenerator,
     FrameworkCosmology,
-    CCLCosmologySpec,
+    Frameworks,
+    Model,
     Parameter,
     PriorGaussian,
     PriorUniform,
@@ -54,6 +55,7 @@ def create_config(
     cosmo_spec: CCLCosmologySpec,
     use_absolute_path: bool = False,
     required_cosmology: FrameworkCosmology = FrameworkCosmology.NONLINEAR,
+    distance_max_z: float = 4.0,
 ) -> dict[str, Any]:
     """Create Cobaya configuration dictionary.
 
@@ -67,7 +69,8 @@ def create_config(
     :param cosmo_spec: Cosmology specification
     :param use_absolute_path: Use absolute paths in configuration
     :param required_cosmology: Level of cosmology computation
-    :return: Configuration dictionary ready for YAML serialization
+    :param distance_max_z: Maximum redshift for background/distance splines
+    :returns: Configuration dictionary ready for YAML serialization
     """
     factory_source_str = get_path_str(factory_source, use_absolute_path)
 
@@ -100,6 +103,7 @@ def create_config(
 
     if use_cosmology:
         config["likelihood"][likelihood_name]["input_style"] = "CAMB"
+        config["likelihood"][likelihood_name]["distance_max_z"] = distance_max_z
 
     config.update(
         {
@@ -135,7 +139,7 @@ def _configure_parameter(
     :param default_value: Default/reference parameter value
     :param prior: Prior specification (None for fixed parameters)
     :param scale: Scale factor applied to all values and bounds
-    :return: Parameter configuration (dict with prior or fixed float)
+    :returns: Parameter configuration (dict with prior or fixed float)
     """
     param_scale = param_scale or {}
     scale = param_scale.get(param.name, 1.0)
@@ -184,7 +188,7 @@ def _get_standard_params(
 
     :param required_cosmology: Level of cosmology computation
     :param cosmo_spec: Cosmology specification with parameters and priors
-    :return: Dictionary of parameter configurations
+    :returns: Dictionary of parameter configurations
     """
     if required_cosmology == FrameworkCosmology.NONE:
         return {}
@@ -254,6 +258,7 @@ class CobayaConfigGenerator(ConfigGenerator):
             likelihood_name=likelihood_name,
             cosmo_spec=self.cosmo_spec,
             required_cosmology=self.required_cosmology,
+            distance_max_z=self.distance_max_z,
         )
         add_models(cfg, self.models)
         write_config(cfg, cobaya_yaml)

@@ -6,20 +6,23 @@ complete analysis examples with data files and framework configurations.
 This is an internal module. Use the public API from firecrown.app.analysis.
 """
 
-from typing import Annotated, ClassVar, Sequence
+import dataclasses
 from abc import abstractmethod
 from pathlib import Path
-import dataclasses
-from rich.panel import Panel
-from rich.table import Table
-from rich.rule import Rule
-import yaml
+from typing import Annotated, ClassVar, Sequence
+
 import typer
+import yaml
+from rich.panel import Panel
+from rich.rule import Rule
+from rich.table import Table
+
 from firecrown.likelihood import NamedParameters
-from ._types import Frameworks, Model, FrameworkCosmology, CCLCosmologySpec
-from ._config_generator import get_generator, ConfigGenerator
+
 from .. import logging
 from ..sacc import SaccFormat, Transform
+from ._config_generator import ConfigGenerator, get_generator
+from ._types import CCLCosmologySpec, FrameworkCosmology, Frameworks, Model
 
 
 @dataclasses.dataclass
@@ -78,7 +81,7 @@ class AnalysisBuilder(logging.Logging):
             help="Use absolute file paths in configuration files",
             show_default=True,
         ),
-    ] = True
+    ] = False
 
     cosmology_spec: Annotated[
         Path | None,
@@ -106,7 +109,7 @@ class AnalysisBuilder(logging.Logging):
         table.expand = False
 
         # Simple helper to add labeled rows
-        def add_row(label, value):
+        def add_row(label: str, value: str) -> None:
             table.add_row(f"[bold cyan]{label}[/bold cyan]", value)
 
         add_row("Analysis prefix:", self.prefix)
@@ -132,6 +135,7 @@ class AnalysisBuilder(logging.Logging):
             self.use_absolute_path,
             self.cosmology_analysis_spec(),
             self.required_cosmology(),
+            self.required_distance_max_z(),
         )
         self._proceed_generation(generator)
 
@@ -207,7 +211,7 @@ class AnalysisBuilder(logging.Logging):
         """Generate or download the SACC data file.
 
         :param output_path: Directory where files should be created
-        :return: Path to the generated SACC file
+        :returns: Path to the generated SACC file
         """
 
     @abstractmethod
@@ -216,7 +220,7 @@ class AnalysisBuilder(logging.Logging):
 
         :param output_path: Directory where files should be created
         :param sacc: Path to the SACC data file
-        :return: Path to the generated factory file
+        :returns: Path to the generated factory file
         """
 
     @abstractmethod
@@ -224,27 +228,39 @@ class AnalysisBuilder(logging.Logging):
         """Create build parameters for likelihood initialization.
 
         :param sacc_path: Path to the SACC data file
-        :return: Build parameters (typically includes sacc_file path)
+        :returns: Build parameters (typically includes sacc_file path)
         """
 
     @abstractmethod
     def get_models(self) -> list[Model]:
         """Define model parameters for sampling.
 
-        :return: List of models with their parameters (priors, bounds, etc.)
+        :returns: List of models with their parameters (priors, bounds, etc.)
         """
 
     @abstractmethod
     def required_cosmology(self) -> FrameworkCosmology:
         """Return whether the analysis requires a cosmology.
 
-        :return: True if the analysis requires a cosmology, False otherwise
+        :returns: True if the analysis requires a cosmology, False otherwise
         """
+
+    def required_distance_max_z(self) -> float:
+        """Return the maximum redshift the background/distance splines must reach.
+
+        Frameworks compute background quantities (comoving distance, H(z)) only
+        out to this redshift. Analyses using a tracer that needs values beyond
+        the default (e.g. CMB lensing, with its source at z~1100) must override
+        this method to return a large enough value.
+
+        :returns: Maximum redshift for background/distance computations
+        """
+        return 4.0
 
     def cosmology_analysis_spec(self) -> CCLCosmologySpec:
         """Return the cosmology analysis specification.
 
-        :return: The cosmology analysis specification
+        :returns: The cosmology analysis specification
         """
         if self._spec is not None:
             return self._spec
@@ -258,7 +274,7 @@ class AnalysisBuilder(logging.Logging):
         Otherwise returns just the filename.
 
         :param sacc_path: Path to the SACC data file
-        :return: Path to the SACC file as a string, either absolute or relative
+        :returns: Path to the SACC file as a string, either absolute or relative
         """
         if self.use_absolute_path:
             sacc_filename = sacc_path.absolute().as_posix()
@@ -272,6 +288,6 @@ class AnalysisBuilder(logging.Logging):
         Subclasses can override this method to provide additional
         information about the options used in the analysis.
 
-        :return: Description of analysis options
+        :returns: Description of analysis options
         """
         return []

@@ -5,28 +5,30 @@ Weak Lensing and Number Counts.
 
 import os
 
-import pytest
-
 import numpy as np
 import numpy.typing as npt
 import pyccl as ccl
 import pyccl.nl_pt as pt
+import pytest
 import sacc
 
-from firecrown.updatable import get_default_params_map
-import firecrown.likelihood._weak_lensing as wl
 import firecrown.likelihood.number_counts as nc
-import firecrown.likelihood.number_counts._systematics as nc_sys
 import firecrown.likelihood.number_counts._args as nc_args
+import firecrown.likelihood.number_counts._systematics as nc_sys
+import firecrown.likelihood.weak_lensing as wl
 import firecrown.metadata_types as mdt
-from firecrown.likelihood._two_point import (
-    TwoPoint,
-    TracerNames,
-)
-from firecrown.likelihood._gaussian import ConstGaussian
-from firecrown.modeling_tools import ModelingTools
-from firecrown.modeling_tools import CCLFactory, PoweSpecAmplitudeParameter
 import firecrown.updatable as fcp
+from firecrown.likelihood._gaussian import ConstGaussian
+from firecrown.likelihood._two_point import (
+    TracerNames,
+    TwoPoint,
+)
+from firecrown.modeling_tools import (
+    CCLFactory,
+    ModelingTools,
+    PoweSpecAmplitudeParameter,
+)
+from firecrown.updatable import get_default_params_map
 
 
 @pytest.fixture(name="weak_lensing_source")
@@ -54,7 +56,11 @@ def fixture_sacc_data() -> sacc.Sacc:
     return sacc.Sacc.load_fits(saccfile)
 
 
-def test_pt_systematics(weak_lensing_source, number_counts_source, sacc_data):
+def test_pt_systematics(
+    weak_lensing_source: wl.WeakLensing,
+    number_counts_source: nc.NumberCounts,
+    sacc_data: sacc.Sacc,
+) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.
@@ -251,7 +257,7 @@ def test_pt_systematics(weak_lensing_source, number_counts_source, sacc_data):
     assert np.allclose(cl_gg_theory, cells_gg_total, atol=0, rtol=1e-7)
 
 
-def test_pt_mixed_systematics(sacc_data):
+def test_pt_mixed_systematics(sacc_data: sacc.Sacc) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.
@@ -383,7 +389,7 @@ def test_pt_mixed_systematics(sacc_data):
     assert np.allclose(cl_gI, cells_gI, atol=0, rtol=1e-7)
 
 
-def test_pt_mixed_systematics_zdep(sacc_data):
+def test_pt_mixed_systematics_zdep(sacc_data: sacc.Sacc) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.
@@ -523,7 +529,11 @@ def test_pt_mixed_systematics_zdep(sacc_data):
     assert np.allclose(cl_gI, cells_gI, atol=0, rtol=1e-7)
 
 
-def test_pt_systematics_zdep(weak_lensing_source, number_counts_source, sacc_data):
+def test_pt_systematics_zdep(
+    weak_lensing_source: wl.WeakLensing,
+    number_counts_source: nc.NumberCounts,
+    sacc_data: sacc.Sacc,
+) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.
@@ -728,7 +738,9 @@ def test_pt_systematics_zdep(weak_lensing_source, number_counts_source, sacc_dat
     assert np.allclose(cl_gg_theory, cells_gg_total, atol=0, rtol=1e-7)
 
 
-def test_linear_bias_systematic(tools_with_vanilla_cosmology: ModelingTools):
+def test_linear_bias_systematic(
+    tools_with_vanilla_cosmology: ModelingTools,
+) -> None:
     a = nc_sys.LinearBiasSystematic("xxx")
     assert isinstance(a, nc_sys.LinearBiasSystematic)
     assert a.parameter_prefix == "xxx"

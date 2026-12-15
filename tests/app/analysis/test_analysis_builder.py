@@ -5,18 +5,19 @@ Tests AnalysisBuilder base class and workflow orchestration.
 
 from pathlib import Path
 from unittest.mock import patch
+
 import pytest
 
-from firecrown.likelihood import NamedParameters
 from firecrown.app.analysis._analysis_builder import AnalysisBuilder
 from firecrown.app.analysis._types import (
-    Frameworks,
-    FrameworkCosmology,
     CCLCosmologySpec,
+    FrameworkCosmology,
+    Frameworks,
     Model,
     Parameter,
 )
 from firecrown.app.sacc import SaccFormat
+from firecrown.likelihood import NamedParameters
 
 
 class ConcreteAnalysisBuilder(AnalysisBuilder):
@@ -90,8 +91,7 @@ class TestAnalysisBuilderInitialization:
         """Test initialization with custom cosmology specification."""
         # Create a cosmology spec file
         cosmo_file = tmp_path / "cosmology.yaml"
-        cosmo_file.write_text(
-            r"""
+        cosmo_file.write_text(r"""
 name: test_cosmology
 description: Test cosmology
 parameters:
@@ -155,8 +155,7 @@ parameters:
     upper_bound: 1.0
     default_value: 0.0
     free: false
-"""
-        )
+""")
 
         with patch.object(ConcreteAnalysisBuilder, "_proceed_generation"):
             builder = ConcreteAnalysisBuilder(

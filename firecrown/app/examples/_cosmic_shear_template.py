@@ -16,11 +16,10 @@ from pathlib import Path
 import firecrown.likelihood.weak_lensing as wl
 from firecrown.likelihood import ConstGaussian, NamedParameters, TwoPoint
 from firecrown.likelihood.factories import load_sacc_data
-from firecrown.modeling_tools import ModelingTools
-from firecrown.modeling_tools import CCLFactory
+from firecrown.modeling_tools import CCLFactory, ModelingTools
 
 
-def build_likelihood(params: NamedParameters):
+def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTools]:
     """Build a cosmic shear likelihood with configurable tomographic bins.
 
     Creates a Gaussian likelihood for cosmic shear analysis with:
@@ -34,7 +33,7 @@ def build_likelihood(params: NamedParameters):
     - n_bins: Number of tomographic redshift bins
 
     :param params: Named parameters containing configuration
-    :return: Configured ConstGaussian likelihood object
+    :returns: Configured ConstGaussian likelihood object
     :raises ValueError: If required parameters are missing
     :raises FileNotFoundError: If SACC file does not exist
     """

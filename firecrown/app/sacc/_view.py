@@ -9,7 +9,10 @@ from typing import Annotated
 import matplotlib.pyplot as plt
 import numpy as np
 import typer
+from matplotlib.axes import Axes
 from matplotlib.colors import Normalize
+from matplotlib.figure import Figure
+from matplotlib.image import AxesImage
 from matplotlib.patches import Patch
 from rich.panel import Panel
 from rich.table import Table
@@ -22,12 +25,12 @@ from firecrown import metadata_types as mdt
 from firecrown.likelihood import factories
 
 from ._handlers import (
-    MessageHandler,
-    OutputHandler,
     STDERR_HANDLERS,
     STDOUT_HANDLERS,
-    StreamHandler,
     WARNING_HANDLERS,
+    MessageHandler,
+    OutputHandler,
+    StreamHandler,
 )
 from ._load import Load
 from ._utils import mean_std_tracer
@@ -127,7 +130,7 @@ class View(Load):
             n_cov_elements = 0
         else:
             n_cov_elements = self.sacc_data.covariance.dense.shape[0]
-        self.all_tracers = mdf.extract_all_tracers_inferred_galaxy_zdists(
+        self.all_tracers = mdf.extract_all_tracers_projected_fields(
             self.sacc_data, self.allow_mixed_types
         )
         self.all_tracers.sort(key=lambda t: t.bin_name)
@@ -156,9 +159,16 @@ class View(Load):
                 measurements_str = ", ".join(
                     [m.name for m in sorted(tracer.measurements)]
                 )
-                z_str = f"{tracer.z.min():5.3f}-{tracer.z.max():5.3f}"
-                mean, std = mean_std_tracer(tracer)
-                dndz_str = f"{mean:5.3f} +/- {std:5.3f}"
+                if isinstance(tracer, mdt.CMBLensing):
+                    z_str = f"z_lss={tracer.z_lss:5.3f}"
+                    dndz_str = "N/A"
+                elif isinstance(tracer, mdt.TomographicBin):
+                    z_str = f"{tracer.z.min():5.3f}-{tracer.z.max():5.3f}"
+                    mean, std = mean_std_tracer(tracer)
+                    dndz_str = f"{mean:5.3f} +/- {std:5.3f}"
+                else:  # pragma: no cover - defensive, no other ProjectedField today
+                    z_str = "N/A"
+                    dndz_str = "N/A"
                 table.add_row(
                     tracer.bin_name,
                     tracer.type_source,
@@ -549,7 +559,7 @@ class View(Load):
             sacc_data_raw = factories.load_sacc_data(str(self.sacc_file))
 
             # Extract tracers (this may trigger warnings about naming conventions)
-            _ = mdf.extract_all_tracers_inferred_galaxy_zdists(
+            _ = mdf.extract_all_tracers_projected_fields(
                 sacc_data_raw, allow_mixed_types=False
             )
             captured_warnings = list(w)
@@ -571,7 +581,9 @@ class View(Load):
         self._add_plot_decorations(fig, ax, im)
         plt.show()
 
-    def _get_ordered_correlation(self, all_bins):
+    def _get_ordered_correlation(
+        self, all_bins: list[dtype.TwoPointMeasurement]
+    ) -> np.ndarray:
         """Get the ordered correlation matrix."""
         assert self.sacc_data.covariance is not None
         cov = self.sacc_data.covariance.dense
@@ -579,7 +591,7 @@ class View(Load):
         indices_ordered = np.concatenate([b.indices for b in all_bins])
         return cor[np.ix_(indices_ordered, indices_ordered)]
 
-    def _plot_correlation_matrix(self, ax, cor_ordered):
+    def _plot_correlation_matrix(self, ax: Axes, cor_ordered: np.ndarray) -> AxesImage:
         """Plot the correlation matrix."""
         return ax.matshow(
             cor_ordered,
@@ -587,7 +599,9 @@ class View(Load):
             norm=Normalize(vmin=-1, vmax=1),
         )
 
-    def _add_bin_annotations(self, ax, all_bins):
+    def _add_bin_annotations(
+        self, ax: Axes, all_bins: list[dtype.TwoPointMeasurement]
+    ) -> None:
         """Add bin annotations to the plot."""
         legend_patches = []
         current_index = 0
@@ -607,7 +621,7 @@ class View(Load):
             current_index += length
         ax.legend(handles=legend_patches, title="Bins", loc="best", fontsize=8)
 
-    def _add_plot_decorations(self, fig, ax, im):
+    def _add_plot_decorations(self, fig: Figure, ax: Axes, im: AxesImage) -> None:
         """Add title and colorbar to the plot."""
         fig.colorbar(im, ax=ax, label="Correlation")
 

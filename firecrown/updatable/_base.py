@@ -1,20 +1,21 @@
 """Base class for updatable objects."""
 
 from __future__ import annotations
+
 from abc import ABC
 from collections.abc import Iterable
 from typing import Any, final
 
 from typing_extensions import assert_never
 
+from firecrown.updatable._exceptions import MissingSamplerParameterError
+from firecrown.updatable._parameters_derived import DerivedParameterCollection
+from firecrown.updatable._parameters_map import ParamsMap
+from firecrown.updatable._parameters_required import RequiredParameters
 from firecrown.updatable._parameters_types import (
     InternalParameter,
     SamplerParameter,
 )
-from firecrown.updatable._parameters_map import ParamsMap
-from firecrown.updatable._parameters_required import RequiredParameters
-from firecrown.updatable._parameters_derived import DerivedParameterCollection
-from firecrown.updatable._exceptions import MissingSamplerParameterError
 from firecrown.updatable._records import UpdatableUsageRecord
 from firecrown.updatable._types import UpdatableProtocol
 
@@ -169,7 +170,7 @@ class Updatable(ABC):
         if internal_params:
             raise TypeError(
                 f"Items of type InternalParameter cannot be modified through "
-                f"update, but {','.join(internal_params)} was specified."
+                f"update, but {",".join(internal_params)} was specified."
             )
 
         for parameter in self._sampler_parameters:
@@ -215,7 +216,7 @@ class Updatable(ABC):
         but before `reset`, has been called the object is updated. After
         `reset` has been called, the object is not currently updated.
 
-        :return:  True if the object is currently updated, and False if not.
+        :returns:  True if the object is currently updated, and False if not.
         """
         return self._updated
 
@@ -275,7 +276,7 @@ class Updatable(ABC):
         This object returned contains the information for all parameters
         defined in the implementing class, and any additional parameters.
 
-        :return: a RequiredParameters object containing all relevant parameters
+        :returns: a RequiredParameters object containing all relevant parameters
         """
         sampler_parameters = RequiredParameters(self._sampler_parameters)
         additional_parameters = self._required_parameters()
@@ -291,7 +292,7 @@ class Updatable(ABC):
 
         The order of the returned names is arbitrary.
 
-        :return: a list of parameter names
+        :returns: a list of parameter names
         """
         return list(self.required_parameters().get_params_names())
 
@@ -305,7 +306,7 @@ class Updatable(ABC):
         The base class implementation returns a list with all SamplerParameter
         objects properties.
 
-        :return: a RequiredParameters containing all relevant parameters
+        :returns: a RequiredParameters containing all relevant parameters
         """
         return RequiredParameters([])
 
@@ -318,7 +319,7 @@ class Updatable(ABC):
         This occurs once per iteration of the statistical analysis. First call returns
         the DerivedParameterCollection, further calls return None.
 
-        :return: a collection of derived parameters, or None
+        :returns: a collection of derived parameters, or None
         """
         if not self._updated:
             raise RuntimeError(
@@ -343,6 +344,6 @@ class Updatable(ABC):
         containing the derived parameters for the class. The default implementation
         returns an empty DerivedParameterCollection.
 
-        :return: a collection of derived parameters
+        :returns: a collection of derived parameters
         """
         return DerivedParameterCollection([])

@@ -3,25 +3,28 @@
 Tests type definitions, enums, and data models for framework configuration.
 """
 
+from pathlib import Path
+
+import pyccl
 import pytest
 from pydantic import ValidationError
-import pyccl
+
 from firecrown.app.analysis import (
-    Frameworks,
-    FrameworkCosmology,
-    Parameter,
-    Model,
-    PriorUniform,
-    PriorGaussian,
-    COSMO_DESC,
     CCL_COSMOLOGY_MINIMAL_SET,
+    COSMO_DESC,
     CCLCosmologySpec,
+    FrameworkCosmology,
+    Frameworks,
+    Model,
+    Parameter,
+    PriorGaussian,
+    PriorUniform,
 )
+from firecrown.app.analysis._cobaya import CobayaConfigGenerator
 from firecrown.app.analysis._types import (
     PoweSpecAmplitudeParameter,
     get_path_str,
 )
-from firecrown.app.analysis._cobaya import CobayaConfigGenerator
 from firecrown.likelihood import NamedParameters
 from firecrown.modeling_tools import CAMBExtraParams
 
@@ -826,7 +829,7 @@ class TestToCCLCosmology:
 class TestConfigGeneratorMethods:
     """Tests for ConfigGenerator methods."""
 
-    def test_config_generator_add_sacc(self, tmp_path) -> None:
+    def test_config_generator_add_sacc(self, tmp_path: Path) -> None:
         """Test add_sacc method."""
         gen = CobayaConfigGenerator(
             output_path=tmp_path,
@@ -840,7 +843,7 @@ class TestConfigGeneratorMethods:
         gen.add_sacc(sacc_path)
         assert gen.sacc_path == sacc_path
 
-    def test_config_generator_add_factory(self, tmp_path) -> None:
+    def test_config_generator_add_factory(self, tmp_path: Path) -> None:
         """Test add_factory method."""
         gen = CobayaConfigGenerator(
             output_path=tmp_path,
@@ -854,7 +857,7 @@ class TestConfigGeneratorMethods:
         gen.add_factory(factory_path)
         assert gen.factory_source == factory_path
 
-    def test_config_generator_add_build_parameters(self, tmp_path) -> None:
+    def test_config_generator_add_build_parameters(self, tmp_path: Path) -> None:
         """Test add_build_parameters method."""
         gen = CobayaConfigGenerator(
             output_path=tmp_path,
@@ -868,7 +871,7 @@ class TestConfigGeneratorMethods:
         gen.add_build_parameters(params)
         assert gen.build_parameters == params
 
-    def test_config_generator_add_models(self, tmp_path) -> None:
+    def test_config_generator_add_models(self, tmp_path: Path) -> None:
         """Test add_models method."""
         gen = CobayaConfigGenerator(
             output_path=tmp_path,
@@ -907,14 +910,14 @@ class TestGetPathStr:
         result = get_path_str("my_string_path", use_absolute=False)
         assert result == "my_string_path"
 
-    def test_get_path_str_with_path_absolute(self, tmp_path) -> None:
+    def test_get_path_str_with_path_absolute(self, tmp_path: Path) -> None:
         """Test get_path_str with Path object and absolute flag."""
         test_path = tmp_path / "subdir" / "file.txt"
 
         result = get_path_str(test_path, use_absolute=True)
         assert result == test_path.absolute().as_posix()
 
-    def test_get_path_str_with_path_relative(self, tmp_path) -> None:
+    def test_get_path_str_with_path_relative(self, tmp_path: Path) -> None:
         """Test get_path_str with Path object and relative flag."""
         test_path = tmp_path / "subdir" / "file.txt"
 

@@ -9,24 +9,61 @@ Usage example::
 
     python -m firecrown.fctools.link_checker path/to/html_dir -v
 
+This is documentation tooling, run by ``make docs-linkcheck``, so ``bs4`` and
+``requests`` are part of the developer environment rather than of firecrown's
+runtime dependencies; see ``dependencies.yaml``.
+
 """
 
-from typing import Annotated
-from dataclasses import dataclass
-from pathlib import Path
-from hashlib import sha1
-import time
-import tempfile
 import os
 import shutil
+import tempfile
+import time
+from dataclasses import dataclass
+from hashlib import sha1
+from pathlib import Path
+from types import TracebackType
+from typing import Annotated, Self
+
+import bs4
 import requests
 import typer
-from rich.console import Console
-from rich.table import Table
-from rich.panel import Panel
-
 from bs4 import BeautifulSoup
-import bs4
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+
+def _running_in_ci() -> bool:
+    """Return whether output is being produced in a CI environment."""
+    return os.environ.get("CI", "").lower() in {"1", "true", "yes"}
+
+
+def _print_broken_links_table(
+    console: Console, missing_links: list[tuple[str, str, str]]
+) -> None:
+    """Print broken links as a Rich table for interactive local use."""
+    table = Table(title="Broken links")
+    table.add_column("Source", style="cyan")
+    table.add_column("Target", style="magenta")
+    table.add_column("Reason", style="red")
+
+    for src_file, target_file, reason in missing_links:
+        table.add_row(str(src_file), str(target_file), reason)
+
+    console.print(table)
+
+
+def _print_broken_links_verbose(
+    console: Console, missing_links: list[tuple[str, str, str]]
+) -> None:
+    """Print broken links without table truncation for CI logs."""
+    console.print("[bold red]Broken links[/bold red]")
+    for index, (src_file, target_file, reason) in enumerate(missing_links, start=1):
+        console.print(f"Broken link {index}:")
+        console.print(f"Source: {src_file}", soft_wrap=True)
+        console.print(f"Target: {target_file}", soft_wrap=True)
+        console.print(f"Reason: {reason}")
 
 
 @dataclass
@@ -63,13 +100,13 @@ def _extract_ids_from_soup(soup: BeautifulSoup) -> set[str]:
     :returns: Set of found anchor identifier strings.
     """
     ids: list[str] = []
-    for tag in soup.find_all(attrs={"id": True}):
+    for tag in soup.find_all(True, id=True):
         assert isinstance(tag, bs4.Tag)
         val = tag.get("id")
         if val:
             assert isinstance(val, str)
             ids.append(val)
-    for tag in soup.find_all(attrs={"name": True}):
+    for tag in soup.find_all(True, attrs={"name": True}):
         assert isinstance(tag, bs4.Tag)
         val = tag.get("name")
         if val:
@@ -117,6 +154,7 @@ class SiteChecker:
         self.invalid_links: int = 0
         self.valid_anchors: int = 0
         self.invalid_anchors: int = 0
+        self.rate_limited_urls: dict[str, str] = {}
         self.console = console
         self.download_timeout = download_timeout
         self.verbose = verbose
@@ -183,6 +221,12 @@ class SiteChecker:
         try:
             resp = self.session.get(url_str, timeout=self.download_timeout)
             resp.raise_for_status()
+        except requests.HTTPError as e:
+            if e.response is not None and e.response.status_code == 429:
+                self.rate_limited_urls[url_str] = str(e)
+                self.console.print(f"[yellow][Rate limited][/yellow] {url_str}: {e}")
+            else:
+                self.console.print(f"[red][Download failed][/red] {url_str}: {e}")
         except (requests.RequestException, OSError) as e:
             self.console.print(f"[red][Download failed][/red] {url_str}: {e}")
         else:
@@ -277,7 +321,9 @@ class SiteChecker:
                 page_anchors = self.targets[url_str]
 
                 if not page_anchors.path.exists():
-                    if "http" in url_str:
+                    if url_str.startswith("http"):
+                        if url_str in self.rate_limited_urls:
+                            continue
                         missing_links.append(
                             (str(file_path), url_str, "unreachable link")
                         )
@@ -299,7 +345,7 @@ class SiteChecker:
                         (
                             str(file_path),
                             url_str,
-                            f"missing ids: '{', '.join(missing_ids)}'",
+                            f"missing ids: {", ".join(missing_ids)}",
                         )
                     )
                     continue
@@ -310,11 +356,16 @@ class SiteChecker:
         """Remove the temporary download cache directory used for external pages."""
         shutil.rmtree(self.tmp_root)
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         """Enter context manager."""
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         """Exit context manager and clean up temporary files."""
         self.close()
 
@@ -324,6 +375,7 @@ def main(
     download_timeout: int = 20,
     verbose: bool = False,
     skip_external: bool = False,
+    full_output: bool | None = None,
 ) -> int:
     """Main function.
 
@@ -331,6 +383,8 @@ def main(
     :param download_timeout: Timeout (seconds) for downloading external links.
     :param verbose: Enable verbose output (show downloads and skipped links).
     :param skip_external: When True, do not download or validate external http(s) links.
+    :param full_output: Print full source and target values line-by-line. Defaults
+        to True in CI and False otherwise.
     """
     console = Console()
 
@@ -370,15 +424,19 @@ def main(
     )
     console.print(Panel(summary, title="Summary", style="blue"))
 
-    table = Table(title="Broken links")
-    table.add_column("Source", style="cyan")
-    table.add_column("Target", style="magenta")
-    table.add_column("Reason", style="red")
+    if html_pages.rate_limited_urls:
+        console.print(
+            Panel(
+                "\n".join(f"- {url}" for url in html_pages.rate_limited_urls.keys()),
+                title="Rate-limited URLs (not counted as failures)",
+                style="yellow",
+            )
+        )
 
-    for src_file, target_file, reason in missing_links:
-        table.add_row(str(src_file), str(target_file), reason)
-
-    console.print(table)
+    if full_output if full_output is not None else _running_in_ci():
+        _print_broken_links_verbose(console, missing_links)
+    else:
+        _print_broken_links_table(console, missing_links)
 
     # Return non-zero exit code so CI (e.g. GitHub Actions) fails when broken links are
     # found.
@@ -421,12 +479,23 @@ def cli(
             ),
         ),
     ] = False,
-):
+    full_output: Annotated[
+        bool | None,
+        typer.Option(
+            "--full-output/--table-output",
+            help=(
+                "Print broken links as full line-based records instead of a table. "
+                "Defaults to full output in CI and table output otherwise."
+            ),
+        ),
+    ] = None,
+) -> None:
     """Command-line entry point using Typer and Rich for output."""
     code = main(
         root_dir,
         download_timeout=download_timeout,
         verbose=verbose,
         skip_external=skip_external,
+        full_output=full_output,
     )
     raise typer.Exit(code=code)

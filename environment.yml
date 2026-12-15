@@ -1,64 +1,69 @@
-name: firecrown_developer
+# Generated from dependencies.yaml by `make deps-sync` -- do not edit.
 channels:
   - conda-forge
 dependencies:
   - alabaster
   - babel
-  - black = 25.12.0
-  - charset-normalizer
+  - beautifulsoup4 # firecrown-link-checker, run by make docs-linkcheck
+  - black
+  - camb <2.0
   - clmm
-  - compilers
-  - cosmosis >= 3.0
+  - compilers # two-phase cosmosis-standard-library installation
+  - cosmosis >=3.0
   - cosmosis-build-standard-library
   - coverage
-  - cython
-  - deno
-  - dill
-  - fitsio
+  - deno # quarto rendering
+  - dill # required by cobaya, which is installed from PyPI
   - flake8
   - flake8-docstrings
-  - fuzzywuzzy
-  - getdist
+  - getdist # required by cobaya, which is installed from PyPI
   - glib
   - graphviz
+  - griffe
   - hypothesis
-  - idna
   - jupyter
   - linkchecker
-  - matplotlib-base
-  - more-itertools
+  - lsstdesc-crow
+  - matplotlib-base # firecrown sacc view
   - mypy
-  - numcosmo >= 0.21.1
-  - numpy >= 2.0, < 2.4
-  - pip >= 20.1  # pip is needed as dependency
+  - numcosmo >=0.30,<1.0
+  - numpy >=2.0,<2.4
+  - packaging # required by cobaya and isitgr, which are installed from PyPI
+  - pandas # required by cobaya, which is installed from PyPI; also the tutorials
+  - pip >=20.1 # installs cobaya, which conda-forge does not package
   - pip:
-    - cobaya
-    - isitgr
-    - pygobject-stubs
-  - plotnine < 0.15
-  - portalocker
-  - pybobyqa
-  - pyccl >= 2.8.0
+      - cobaya
+      - isitgr
+  - plotnine
+  - portalocker # required by cobaya, which is installed from PyPI
+  - pybobyqa # required by cobaya (as py-bobyqa), which is installed from PyPI
+  - pyccl >=2.8.0
   - pydantic
+  - pydantic-core
+  - pygobject-stubs <2.18
   - pylint
   - pytest
   - pytest-cov
   - pytest-json-report
   - pytest-xdist
-  - python >=3.11
+  - python >=3.12
+  - python-build
   - pyyaml
   - quarto
-  - requests
+  - rapidfuzz # required by cobaya, which is installed from PyPI
+  - requests # required by cobaya, which is installed from PyPI; also firecrown-link-checker
   - rich
-  - sacc >= 2.1
-  - scipy >= 1.12
+  - sacc >=2.4
+  - scipy >=1.13
+  - scipy-stubs
   - sphinx
   - sphinx-autoapi
   - sphinx-autodoc-typehints
   - sphinx-rtd-theme
   - sphinxcontrib-apidoc
-  - tabulate
+  - sympy # required by isitgr, which is installed from PyPI
+  - tqdm # required by cobaya, which is installed from PyPI
   - typer
   - types-pyyaml
   - types-requests
-  - urllib3
+  - typing_extensions

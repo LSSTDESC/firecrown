@@ -10,21 +10,20 @@ converted to uniform bounds (mean ± 3σ), with true Gaussian priors in separate
 This is an internal module. Use the public API from firecrown.app.analysis.
 """
 
-from typing import assert_never
 import configparser
+import dataclasses
 import textwrap
 from pathlib import Path
-import dataclasses
+from typing import assert_never
 
-import firecrown
 from firecrown.likelihood import NamedParameters
 
 from ._types import (
-    Model,
-    Frameworks,
+    CCLCosmologySpec,
     ConfigGenerator,
     FrameworkCosmology,
-    CCLCosmologySpec,
+    Frameworks,
+    Model,
     PriorGaussian,
     PriorUniform,
     get_path_str,
@@ -56,7 +55,7 @@ def format_comment(text: str, width: int = 88) -> list[str]:
 
     :param text: Comment text to format
     :param width: Maximum line width including prefix
-    :return: List of formatted comment lines
+    :returns: List of formatted comment lines
     """
     # Account for ";; " prefix (3 characters)
     wrap_width = width - 3
@@ -80,10 +79,19 @@ def add_comment_block(
         config.set(section, comment_line)
 
 
+#: Default upper bound of the matter-power/background redshift grid. Analyses
+#: needing background quantities beyond this (e.g. CMB lensing) get the extra
+#: reach through CAMB's own log-spaced background extension (n_logz/zmax_logz)
+#: instead of widening this grid, since that would coarsen the P(k,z) sampling
+#: over the whole range for no benefit.
+_DEFAULT_ZMAX = 4.0
+
+
 def _add_cosmology_modules(
     cfg: configparser.ConfigParser,
     required_cosmology: FrameworkCosmology,
     cosmo_spec: CCLCosmologySpec,
+    distance_max_z: float = _DEFAULT_ZMAX,
 ) -> None:
     """Add CAMB and consistency modules to pipeline configuration."""
     cfg["consistency"] = {
@@ -101,20 +109,40 @@ def _add_cosmology_modules(
             "mode": "power",
             "feedback": "0",
             "zmin": "0.0",
-            "zmax": "4.0",
+            "zmax": str(_DEFAULT_ZMAX),
             "nz": "100",
             "kmax": "50.0",
             "nk": "1000",
             **(
-                cosmo_spec.extra_parameters.get_dict()
+                {"n_logz": "50", "zmax_logz": str(distance_max_z)}
+                if distance_max_z > _DEFAULT_ZMAX
+                else {}
+            ),
+            **(
+                {
+                    key: str(value)
+                    for key, value in cosmo_spec.extra_parameters.get_dict().items()
+                }
                 if cosmo_spec.extra_parameters
                 else {}
             ),
         }
 
 
+#: File name of the module that CosmoSIS loads for the Firecrown likelihood.
+CONNECTOR_SHIM = "firecrown_cosmosis.py"
+
+#: Contents of the connector shim: it imports the connector of the Firecrown
+#: installation in the running Python environment, so the generated files do
+#: not record where Firecrown is installed.
+CONNECTOR_SHIM_SOURCE = (
+    "from firecrown.connector.cosmosis.likelihood import cleanup, execute, setup\n"
+)
+
+
 def _add_firecrown_likelihood(
     cfg: configparser.ConfigParser,
+    connector_str: str,
     factory_source_str: str,
     build_parameters: NamedParameters,
 ) -> None:
@@ -125,12 +153,7 @@ def _add_firecrown_likelihood(
         "firecrown_likelihood",
         "This will point to the Firecrown's cosmosis likelihood connector module.",
     )
-    firecrown_path = Path(firecrown.__path__[0])
-    cfg.set(
-        "firecrown_likelihood",
-        "file",
-        f"{firecrown_path}/connector/cosmosis/likelihood.py",
-    )
+    cfg.set("firecrown_likelihood", "file", connector_str)
     cfg.set("firecrown_likelihood", "likelihood_source", factory_source_str)
     for key, value in build_parameters.convert_to_basic_dict().items():
         cfg.set("firecrown_likelihood", key, str(value))
@@ -147,6 +170,7 @@ def create_config(
     *,
     use_absolute_path: bool = True,
     required_cosmology: FrameworkCosmology = FrameworkCosmology.NONLINEAR,
+    distance_max_z: float = _DEFAULT_ZMAX,
 ) -> configparser.ConfigParser:
     """Create CosmoSIS pipeline configuration (main INI file).
 
@@ -158,11 +182,12 @@ def create_config(
     :param build_parameters: Parameters passed to likelihood factory
     :param values_path: Path to values.ini file (referenced in pipeline)
     :param priors_path: Path to priors.ini file (optional)
-    :param output_path: Output directory for results
+    :param output_path: Directory of the generated files and the connector shim
     :param cosmo_spec: Cosmology specification
     :param use_absolute_path: Use absolute paths in configuration
     :param required_cosmology: Level of cosmology computation
-    :return: Configured ConfigParser ready to write
+    :param distance_max_z: Maximum redshift for background/distance splines
+    :returns: Configured ConfigParser ready to write
     """
     cfg = configparser.ConfigParser(
         interpolation=configparser.ExtendedInterpolation(), allow_no_value=True
@@ -172,7 +197,6 @@ def create_config(
 
     cfg["runtime"] = {
         "sampler": "test",
-        "root": str(output_path.absolute()),
         "verbosity": "quiet",
     }
     cfg["DEFAULT"] = {"fatal_errors": "T"}
@@ -196,10 +220,13 @@ def create_config(
         cfg["pipeline"]["priors"] = get_path_str(priors_path, use_absolute_path)
 
     if use_cosmology:
-        _add_cosmology_modules(cfg, required_cosmology, cosmo_spec)
+        _add_cosmology_modules(cfg, required_cosmology, cosmo_spec, distance_max_z)
 
     _add_firecrown_likelihood(
-        cfg, get_path_str(factory_source, use_absolute_path), build_parameters
+        cfg,
+        get_path_str(output_path / CONNECTOR_SHIM, use_absolute_path),
+        get_path_str(factory_source, use_absolute_path),
+        build_parameters,
     )
 
     cfg["test"] = {"fatal_errors": "T", "save_dir": "output"}
@@ -225,16 +252,15 @@ def add_models(config: configparser.ConfigParser, models: list[Model]) -> None:
 
 
 def format_float(value: float) -> str:
-    """Format float for CosmoSIS compatibility.
+    """Format a float for CosmoSIS.
 
-    Formats to 3 significant digits and ensures decimal point is present
-    (adds '.0' if needed). CosmoSIS requires floats to have decimal points.
+    Returns the shortest decimal representation that reads back as the same float.
+    It always contains a decimal point or an exponent, as CosmoSIS requires.
 
     :param value: Numeric value to format
-    :return: Formatted string (e.g., '0.67', '1.0', '2.5e-9')
+    :returns: Formatted string (e.g., '0.2664315', '1.0', '2.5e-09')
     """
-    s = f"{value:.3g}"
-    return s if ("." in s or "e" in s) else s + ".0"
+    return repr(float(value))
 
 
 def add_firecrown_model(
@@ -290,7 +316,7 @@ def create_values_config(
     :param cosmo_spec: Cosmology specification
     :param models: List of systematic/nuisance models
     :param required_cosmology: Level of cosmology computation
-    :return: Configured ConfigParser ready to write
+    :returns: Configured ConfigParser ready to write
     """
     config = configparser.ConfigParser(allow_no_value=True)
 
@@ -387,7 +413,7 @@ def create_priors_config(
     :param cosmo_spec: Cosmology specification with priors
     :param _models: Reserved for future model priors support
     :param required_cosmology: Level of cosmology computation
-    :return: Configured ConfigParser or None if no priors
+    :returns: Configured ConfigParser or None if no priors
     """
     if models is None:
         models = []
@@ -447,9 +473,13 @@ class CosmosisConfigGenerator(ConfigGenerator):
             cosmo_spec=self.cosmo_spec,
             use_absolute_path=self.use_absolute_path,
             required_cosmology=self.required_cosmology,
+            distance_max_z=self.distance_max_z,
         )
         add_models(cfg, self.models)
 
+        (self.output_path / CONNECTOR_SHIM).write_text(
+            CONNECTOR_SHIM_SOURCE, encoding="utf-8"
+        )
         with values_ini.open("w") as fp:
             values_cfg.write(fp)
         with cosmosis_ini.open("w") as fp:

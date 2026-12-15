@@ -2,13 +2,11 @@ env/
 dist/
 build/
 __pycache__/
-examples/output_*
-examples/*/.ipynb_checkpoints/*
-examples/srd_sn/sndata/
 .idea
 .project
 .pydevproject
 .vscode
+covdata/
 
 *.csv
 *.txt
@@ -17,14 +15,8 @@ examples/srd_sn/sndata/
 *.fits
 !requirements.txt
 !dev-requirements.txt
-examples/*/output_*
-examples/output_*
-examples/desc_srd_v1/srd_data/LSST_DESC_SRD_v1_release
-cosmosis-standard-library/
 
 *.pytest_cache
-*.ipynb_checkpoints
-
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -102,9 +94,6 @@ docs/api
 # PyBuilder
 target/
 
-# Jupyter Notebook
-.ipynb_checkpoints
-
 # IPython
 profile_default/
 ipython_config.py
@@ -169,3 +158,17 @@ tutorial/theoretical_predictions_tutorial.html
 coverage.json
 
 **/*.quarto_ipynb
+.ruff_cache
+.github/instructions/
+.headroom
+.kilo
+plans/
+AGENTS.md
+.github/prompts/
+.github/skills/
+.kilocode
+openspec/
+
+.conda-env
+.codex
+.scratch

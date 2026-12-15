@@ -7,33 +7,45 @@ of a Cobaya likelihood.
 """
 
 import warnings
+from typing import Any
+
 import numpy as np
 import numpy.typing as npt
 import pyccl
 from cobaya.likelihood import Likelihood
 from pyccl.cosmology import Pk2D
 
-from firecrown.modeling_tools import (
-    CCLCalculatorArgs,
-    CCLCreationMode,
-    PoweSpecAmplitudeParameter,
-)
-
 # See comment in compute_pyccl_args_options
 # from pyccl.pyutils import loglin_spacing
 from firecrown.connector.mapping import Mapping, MappingCAMB, mapping_builder
 from firecrown.likelihood import (
     Likelihood as FirecrownLikelihood,
+)
+from firecrown.likelihood import (
     NamedParameters,
     load_likelihood,
 )
-from firecrown.updatable import ParamsMap, handle_unused_params
-from firecrown.updatable import UpdatableUsageRecord
-from firecrown.updatable import get_default_params_map
+from firecrown.modeling_tools import (
+    CCLCalculatorArgs,
+    CCLCreationMode,
+    PowerSpec,
+    PoweSpecAmplitudeParameter,
+)
+from firecrown.updatable import (
+    ParamsMap,
+    UpdatableUsageRecord,
+    get_default_params_map,
+    handle_unused_params,
+)
+
+#: Number of extra log-spaced points used to extend the background/distance
+#: array beyond spl.A_SPLINE_MIN when distance_max_z requires it (see below).
+_N_LOGZ_EXTRA = 50
 
 
 def compute_pyccl_args_options(
     ccl_cosmo: pyccl.Cosmology,
+    distance_max_z: float = 4.0,
 ) -> tuple[
     npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64], float
 ]:
@@ -41,6 +53,10 @@ def compute_pyccl_args_options(
 
     This method uses the CCLFactory to create a pyccl object and returns the
     dictionary of precision options for the pyccl object.
+
+    :param ccl_cosmo: The CCL cosmology object.
+    :param distance_max_z: Maximum redshift the background/distance arrays must
+        reach (e.g. for a CMB lensing tracer, this must be at least z_source).
     """
     # Here we follow the pyccl convention.
     spl = ccl_cosmo.cosmo.spline_params
@@ -70,6 +86,21 @@ def compute_pyccl_args_options(
 
     z_bg = (1.0 / a_bg - 1.0).astype(np.float64)
 
+    # spl.A_SPLINE_MIN limits the background array to z <= z_spline_min. If a
+    # tracer needs background quantities beyond that (e.g. CMB lensing, with
+    # its source at z~1100), extend z_bg/a_bg with a handful of coarse,
+    # log-spaced points reaching distance_max_z. These are background-only
+    # (comoving distance, H(z) are cheap); the matter power spectrum grid
+    # below is left untouched. We prepend points strictly beyond a_bg's
+    # current minimum, so the array's new minimum a is never equal to
+    # spl.A_SPLINE_MINLOG, avoiding the degenerate case described above.
+    z_spline_min = 1.0 / spl.A_SPLINE_MIN - 1.0
+    if distance_max_z > z_spline_min:
+        z_extra = np.geomspace(distance_max_z, z_spline_min, num=_N_LOGZ_EXTRA)[:-1]
+        a_extra = (1.0 / (1.0 + z_extra)).astype(np.float64)
+        z_bg = np.concatenate([z_extra, z_bg])
+        a_bg = np.concatenate([a_extra, a_bg])
+
     # We inspect the linear power spectrum from pyccl to get the maximum k and the
     # redshift grid.
     psp: Pk2D = ccl_cosmo.get_linear_power()
@@ -88,6 +119,7 @@ class LikelihoodConnector(Likelihood):
         "input_style",
         "build_parameters",
         "derived_parameters",
+        "distance_max_z",
     ]
 
     input_style: str | None = None
@@ -95,8 +127,9 @@ class LikelihoodConnector(Likelihood):
     firecrownIni: str = ""
     derived_parameters: list[str] = []
     build_parameters: NamedParameters = NamedParameters()
+    distance_max_z: float = 4.0
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Initialize the likelihood object by loading its Firecrown configuration."""
         # force Cobaya to raise an exception on error
         self.stop_at_error = True
@@ -135,7 +168,7 @@ class LikelihoodConnector(Likelihood):
             self.tools.prepare()
             ccl_cosmo = self.tools.ccl_factory.get()
             self.a_bg, self.z_bg, z_array, Pk_kmax = compute_pyccl_args_options(
-                ccl_cosmo
+                ccl_cosmo, self.distance_max_z
             )
 
             # We need to request external Boltzmann code for power spectra, if we want
@@ -161,13 +194,25 @@ class LikelihoodConnector(Likelihood):
         This version has nothing to do.
         """
 
-    def initialize_with_provider(self, provider) -> None:
+    def initialize_with_provider(self, provider: Any) -> None:
         """Set the object's provider.
 
         Required by Cobaya.
 
         :param provider: A Cobaya provider.
         """
+        # Cobaya's cobaya.theory.Provider class ships without type annotations and
+        # without a py.typed marker, so mypy treats it as Any regardless of how we
+        # annotate this parameter. A Protocol capturing the subset of the interface
+        # we use (get_comoving_radial_distance, get_Hubble, get_Pk_grid) would only
+        # check calls made from *our* code against *our own* assumptions; it cannot
+        # verify that the real Provider actually satisfies those assumptions, since
+        # the object is constructed and passed to us from within Cobaya's untyped
+        # code, which mypy never analyzes here. We use Any explicitly to make that
+        # limitation clear rather than imply a static guarantee we don't have.
+        # Compatibility with Cobaya's actual interface is exercised by the
+        # integration tests in tests/connector/cobaya, which call this connector
+        # against a real Cobaya provider.
         self.provider = provider
 
     def get_can_provide_params(self) -> list[str]:
@@ -183,7 +228,7 @@ class LikelihoodConnector(Likelihood):
         """Return a list containing the names of the mapping's parameter names.
 
         Required by Cobaya.
-        :return: The list of parameter names.
+        :returns: The list of parameter names.
         """
         if self.map is None:
             return []
@@ -207,7 +252,7 @@ class LikelihoodConnector(Likelihood):
         required parameter the values give the required options.
 
         Required by Cobaya.
-        :return: a dictionary
+        :returns: a dictionary
         """
         required_params = (
             self.likelihood.required_parameters() + self.tools.required_parameters()
@@ -238,7 +283,7 @@ class LikelihoodConnector(Likelihood):
 
         return likelihood_requires
 
-    def must_provide(self, **requirements) -> None:
+    def must_provide(self, **requirements: object) -> None:
         """Required by Cobaya.
 
         This version does nothing.
@@ -269,13 +314,23 @@ class LikelihoodConnector(Likelihood):
         self.a_Pk = self.map.redshift_to_scale_factor(z)
         pk_a = self.map.redshift_to_scale_factor_p_k(pk)
 
+        pk_linear: PowerSpec = {
+            "a": self.a_Pk,
+            "k": k,
+            "delta_matter:delta_matter": pk_a,
+        }
         pyccl_args: CCLCalculatorArgs = {
             "background": {"a": self.a_bg, "chi": chi_arr, "h_over_h0": hoh0_arr},
-            "pk_linear": {"a": self.a_Pk, "k": k, "delta_matter:delta_matter": pk_a},
+            "pk_linear": pk_linear,
         }
         return pyccl_args, pyccl_params_values
 
-    def logp(self, *, _derived=None, **params_values) -> float:
+    def logp(
+        self,
+        *,
+        _derived: dict[str, float] | None = None,
+        **params_values: float,
+    ) -> float:
         """Return the log of the calculated likelihood.
 
         Required by Cobaya.
@@ -315,13 +370,12 @@ class LikelihoodConnector(Likelihood):
             self.tools.reset()
             raise
 
-        # Handling of derived parameters for Cobaya
-        assert _derived is not None
-
-        derived_params_collection = self.likelihood.get_derived_parameters()
-        assert derived_params_collection is not None
-        for section, name, val in derived_params_collection:
-            _derived[f"{section}__{name}"] = val
+        # Cobaya passes _derived=None when it needs no derived parameters (minimize).
+        if _derived is not None:
+            derived_params_collection = self.likelihood.get_derived_parameters()
+            assert derived_params_collection is not None
+            for section, name, val in derived_params_collection:
+                _derived[f"{section}__{name}"] = val
 
         self.likelihood.reset()
         self.tools.reset()

@@ -4,20 +4,20 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import replace
+from typing import cast
 
 import numpy as np
 import pyccl
 
-from firecrown.updatable import register_new_updatable_parameter
 from firecrown.likelihood.number_counts._args import NumberCountsArgs
-from firecrown.likelihood._base import (
+from firecrown.likelihood_base import (
     SourceGalaxyPhotoZShift,
     SourceGalaxyPhotoZShiftandStretch,
-    SourceGalaxySpecZStretch,
     SourceGalaxySelectField,
     SourceGalaxySystematic,
 )
 from firecrown.modeling_tools import ModelingTools
+from firecrown.updatable import register_new_updatable_parameter
 
 
 class NumberCountsSystematic(SourceGalaxySystematic[NumberCountsArgs]):
@@ -38,7 +38,7 @@ class NumberCountsSystematic(SourceGalaxySystematic[NumberCountsArgs]):
         :param tools: the Modeling tools used to update the tracer_arg
         :param tracer_arg: the original NumberCountsArgs to which to apply the
              systematic
-        :return: the updated NumberCountsArgs
+        :returns: the updated NumberCountsArgs
         """
 
 
@@ -48,10 +48,6 @@ class PhotoZShift(SourceGalaxyPhotoZShift[NumberCountsArgs]):
 
 class PhotoZShiftandStretch(SourceGalaxyPhotoZShiftandStretch[NumberCountsArgs]):
     """Photo-z shift systematic."""
-
-
-class SpecZStretch(SourceGalaxySpecZStretch[NumberCountsArgs]):
-    """Spec-z stretch systematic."""
 
 
 class SelectField(SourceGalaxySelectField[NumberCountsArgs]):
@@ -87,14 +83,17 @@ class LinearBiasSystematic(NumberCountsSystematic):
         """
         super().__init__(parameter_prefix=sacc_tracer)
 
-        self.alphaz = register_new_updatable_parameter(
-            default_value=LINEAR_BIAS_DEFAULT_ALPHAZ
+        self.alphaz: float = cast(
+            float,
+            register_new_updatable_parameter(default_value=LINEAR_BIAS_DEFAULT_ALPHAZ),
         )
-        self.alphag = register_new_updatable_parameter(
-            default_value=LINEAR_BIAS_DEFAULT_ALPHAG
+        self.alphag: float = cast(
+            float,
+            register_new_updatable_parameter(default_value=LINEAR_BIAS_DEFAULT_ALPHAG),
         )
-        self.z_piv = register_new_updatable_parameter(
-            default_value=LINEAR_BIAS_DEFAULT_Z_PIV
+        self.z_piv: float = cast(
+            float,
+            register_new_updatable_parameter(default_value=LINEAR_BIAS_DEFAULT_Z_PIV),
         )
 
     def apply(
@@ -105,7 +104,7 @@ class LinearBiasSystematic(NumberCountsSystematic):
         :param tools: the ModelingTools used to update the tracer_arg
         :param tracer_arg: a NumberCountsArgs object with values to be updated
 
-        :return: the updated NumberCountsArgs object
+        :returns: the updated NumberCountsArgs object
         """
         ccl_cosmo = tools.get_ccl_cosmology()
         pref = ((1.0 + tracer_arg.z) / (1.0 + self.z_piv)) ** self.alphaz
@@ -151,11 +150,17 @@ class PTNonLinearBiasSystematic(NumberCountsSystematic):
 
         """
         super().__init__(parameter_prefix=sacc_tracer)
-        self.b_2 = register_new_updatable_parameter(
-            default_value=PT_NON_LINEAR_BIAS_DEFAULT_B_2
+        self.b_2: float = cast(
+            float,
+            register_new_updatable_parameter(
+                default_value=PT_NON_LINEAR_BIAS_DEFAULT_B_2
+            ),
         )
-        self.b_s = register_new_updatable_parameter(
-            default_value=PT_NON_LINEAR_BIAS_DEFAULT_B_S
+        self.b_s: float = cast(
+            float,
+            register_new_updatable_parameter(
+                default_value=PT_NON_LINEAR_BIAS_DEFAULT_B_S
+            ),
         )
 
     def apply(
@@ -166,7 +171,7 @@ class PTNonLinearBiasSystematic(NumberCountsSystematic):
         :param tools: currently unused, but required by interface
         :param tracer_arg: a NumberCountsArgs object with values to be updated
 
-        :return: the updated NumberCountsArgs object
+        :returns: the updated NumberCountsArgs object
         """
         z = tracer_arg.z
         b_2_z = self.b_2 * np.ones_like(z)
@@ -205,11 +210,21 @@ class MagnificationBiasSystematic(NumberCountsSystematic):
         """
         super().__init__(parameter_prefix=sacc_tracer)
 
-        self.r_lim = register_new_updatable_parameter(default_value=24.0)
-        self.sig_c = register_new_updatable_parameter(default_value=9.83)
-        self.eta = register_new_updatable_parameter(default_value=19.0)
-        self.z_c = register_new_updatable_parameter(default_value=0.39)
-        self.z_m = register_new_updatable_parameter(default_value=0.055)
+        self.r_lim: float = cast(
+            float, register_new_updatable_parameter(default_value=24.0)
+        )
+        self.sig_c: float = cast(
+            float, register_new_updatable_parameter(default_value=9.83)
+        )
+        self.eta: float = cast(
+            float, register_new_updatable_parameter(default_value=19.0)
+        )
+        self.z_c: float = cast(
+            float, register_new_updatable_parameter(default_value=0.39)
+        )
+        self.z_m: float = cast(
+            float, register_new_updatable_parameter(default_value=0.055)
+        )
 
     def apply(
         self, tools: ModelingTools, tracer_arg: NumberCountsArgs
@@ -219,7 +234,7 @@ class MagnificationBiasSystematic(NumberCountsSystematic):
         :param tools: currently unused, but required by the interface
         :param tracer_arg: a NumberCountsArgs object with values to be updated
 
-        :return: an updated NumberCountsArgs object
+        :returns: an updated NumberCountsArgs object
         """
         z_bar = self.z_c + self.z_m * (self.r_lim - 24.0)
         # The slope of log(n_tot(z,r_lim)) with respect to r_lim
@@ -266,8 +281,11 @@ class ConstantMagnificationBiasSystematic(NumberCountsSystematic):
         """
         super().__init__(parameter_prefix=sacc_tracer)
 
-        self.mag_bias = register_new_updatable_parameter(
-            default_value=CONSTANT_MAGNIFICATION_BIAS_DEFAULT_MAG_BIAS
+        self.mag_bias: float = cast(
+            float,
+            register_new_updatable_parameter(
+                default_value=CONSTANT_MAGNIFICATION_BIAS_DEFAULT_MAG_BIAS
+            ),
         )
 
     def apply(
@@ -278,7 +296,7 @@ class ConstantMagnificationBiasSystematic(NumberCountsSystematic):
         :param tools: currently unused, but required by interface
         :param tracer_arg: a NumberCountsArgs object with values to be updated
 
-        :return: an updated NumberCountsArgs object
+        :returns: an updated NumberCountsArgs object
         """
         return replace(
             tracer_arg,

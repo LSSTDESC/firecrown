@@ -10,10 +10,11 @@ caches modules and won't re-execute the module-level code that emits the warning
 """
 
 import sys
+
 import pytest
 
 
-def test_ccl_factory_deprecation_warning():
+def test_ccl_factory_deprecation_warning() -> None:
     """Test that importing ccl_factory emits DeprecationWarning.
 
     This must be the first test that imports the module, as subsequent imports
@@ -30,8 +31,10 @@ def test_ccl_factory_deprecation_warning():
         # pylint: disable=import-outside-toplevel,unused-import
         import firecrown.ccl_factory  # noqa: F401
 
+        assert firecrown.ccl_factory is not None  # Verify import succeeded
 
-def test_ccl_factory_deprecation_warning_content():
+
+def test_ccl_factory_deprecation_warning_content() -> None:
     """Test the deprecation warning mentions modeling_tools.
 
     This test relies on module caching, so it won't see the warning.
@@ -40,10 +43,12 @@ def test_ccl_factory_deprecation_warning_content():
     # pylint: disable=import-outside-toplevel,unused-import
     import firecrown.ccl_factory  # noqa: F401
 
+    assert firecrown.ccl_factory is not None  # Verify import succeeded
+
     # If we get here without error, the import worked
 
 
-def test_all_items_importable():
+def test_all_items_importable() -> None:
     """Test that all __all__ items can be imported from deprecated package."""
     # pylint: disable=import-outside-toplevel
     from firecrown.ccl_factory import (
@@ -55,8 +60,8 @@ def test_all_items_importable():
         CCLPureModeTransferFunction,
         CCLSplineParams,
         MuSigmaModel,
-        PoweSpecAmplitudeParameter,
         PowerSpec,
+        PoweSpecAmplitudeParameter,
     )
 
     # Verify all imports succeeded and are not None
@@ -73,23 +78,43 @@ def test_all_items_importable():
 
 
 # pylint: disable=too-many-locals
-def test_items_identical_to_new_location():
+@pytest.mark.filterwarnings(
+    r"ignore:firecrown\.ccl_factory is deprecated.*:DeprecationWarning"
+)
+def test_items_identical_to_new_location() -> None:
     """Test that imported items are the same objects as in modeling_tools."""
     # pylint: disable=import-outside-toplevel
     # Import from both locations
     from firecrown.ccl_factory import (
         Background as OldBackground,
+    )
+    from firecrown.ccl_factory import (
         CAMBExtraParams as OldCAMBExtraParams,
+    )
+    from firecrown.ccl_factory import (
         CCLCalculatorArgs as OldCCLCalculatorArgs,
+    )
+    from firecrown.ccl_factory import (
         CCLCreationMode as OldCCLCreationMode,
+    )
+    from firecrown.ccl_factory import (
         CCLFactory as OldCCLFactory,
+    )
+    from firecrown.ccl_factory import (
         CCLPureModeTransferFunction as OldCCLPureModeTransferFunction,
+    )
+    from firecrown.ccl_factory import (
         CCLSplineParams as OldCCLSplineParams,
+    )
+    from firecrown.ccl_factory import (
         MuSigmaModel as OldMuSigmaModel,
-        PoweSpecAmplitudeParameter as OldPoweSpecAmplitudeParameter,
+    )
+    from firecrown.ccl_factory import (
         PowerSpec as OldPowerSpec,
     )
-
+    from firecrown.ccl_factory import (
+        PoweSpecAmplitudeParameter as OldPoweSpecAmplitudeParameter,
+    )
     from firecrown.modeling_tools import (
         Background,
         CAMBExtraParams,
@@ -99,8 +124,8 @@ def test_items_identical_to_new_location():
         CCLPureModeTransferFunction,
         CCLSplineParams,
         MuSigmaModel,
-        PoweSpecAmplitudeParameter,
         PowerSpec,
+        PoweSpecAmplitudeParameter,
     )
 
     # Verify they are the same objects (identity, not just equality)
@@ -116,7 +141,7 @@ def test_items_identical_to_new_location():
     assert OldPowerSpec is PowerSpec
 
 
-def test_module_import_as_alias():
+def test_module_import_as_alias() -> None:
     """Test importing the module with an alias."""
     # pylint: disable=import-outside-toplevel
     import firecrown.ccl_factory as fac
@@ -127,7 +152,7 @@ def test_module_import_as_alias():
     assert hasattr(fac, "CCLCreationMode")
 
 
-def test_ccl_factory_all_list():
+def test_ccl_factory_all_list() -> None:
     """Test that __all__ is preserved in deprecated module."""
     # pylint: disable=import-outside-toplevel
     import firecrown.ccl_factory
@@ -148,7 +173,7 @@ def test_ccl_factory_all_list():
     assert set(firecrown.ccl_factory.__all__) == set(expected_all)
 
 
-def test_ccl_factory_functional():
+def test_ccl_factory_functional() -> None:
     """Test that CCLFactory from deprecated module is functional."""
     # pylint: disable=import-outside-toplevel
     from firecrown.ccl_factory import CCLFactory, PoweSpecAmplitudeParameter

@@ -1,7 +1,8 @@
 """Tests for the CosmoSIS likelihood module."""
 
-from pytest import fixture
 from cosmosis.datablock import DataBlock
+from pytest import fixture
+
 import firecrown.connector.cosmosis.likelihood as like
 
 
@@ -13,12 +14,13 @@ def make_config() -> DataBlock:
     return db
 
 
-def test_module_cleanup():
+def test_module_cleanup(config: DataBlock) -> None:
     """The module's cleanup function just returns zero."""
-    status = like.cleanup(None)
+    m = like.setup(config)
+    status = like.cleanup(m)
     assert status == 0
 
 
-def test_module_init(config: DataBlock):
+def test_module_init(config: DataBlock) -> None:
     module = like.setup(config)
     assert isinstance(module, like.FirecrownLikelihood)

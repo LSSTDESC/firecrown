@@ -13,7 +13,7 @@ def get_hiprim(hi_cosmo: Nc.HICosmo) -> Nc.HIPrimPowerLaw:
     If the HIPrim object is not of type HIPrimPowerLaw, a ValueError is raised.
 
     :param hi_cosmo: NumCosmo HICosmo object
-    :return: the HIPrim object contained in hi_cosmo
+    :returns: the HIPrim object contained in hi_cosmo
     """
     hiprim = hi_cosmo.peek_submodel_by_mid(
         Nc.HIPrim.id()  # pylint: disable=no-value-for-parameter
@@ -35,7 +35,7 @@ def get_amplitude_parameters(
     :param ccl_factory: the CCL factory object
     :param p_ml: the NumCosmo PowspecML object, or None
     :param hi_cosmo: the NumCosmo cosmology object
-    :return: a tuple of the amplitude parameters, (A_s, sigma8), with only one set.
+    :returns: a tuple of the amplitude parameters, (A_s, sigma8), with only one set.
     """
     A_s: float | None = None
     sigma8: float | None = None
@@ -57,7 +57,11 @@ def get_amplitude_parameters(
 class PowerSpec:
     """Represents a power spectrum with linear and optional nonlinear components."""
 
-    def __init__(self, linear=Nc.PowspecML, nonlinear=None | Nc.PowspecMNL):
+    def __init__(
+        self,
+        linear: Nc.PowspecML,
+        nonlinear: None | Nc.PowspecMNL = None,
+    ) -> None:
         """Initialize the PowerSpec object.
 
         Note that linear can not be None: all PowerSpec objects have at least the linear
@@ -66,7 +70,7 @@ class PowerSpec:
         self.linear = linear
         self.nonlinear = nonlinear
 
-    def prepare_if_needed(self, hi_cosmo: Nc.HICosmo):
+    def prepare_if_needed(self, hi_cosmo: Nc.HICosmo) -> None:
         """Prepare the power spectrum objects if needed.
 
         :param hi_cosmo: the NumCosmo HICosmo object

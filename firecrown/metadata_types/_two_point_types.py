@@ -9,7 +9,7 @@ import numpy.typing as npt
 from pydantic_core import core_schema
 
 from firecrown.metadata_types._compatibility import measurement_is_compatible
-from firecrown.metadata_types._inferred_galaxy_zdist import InferredGalaxyZDist
+from firecrown.metadata_types._two_point_tracers import ProjectedField
 from firecrown.metadata_types._measurements import (
     HARMONIC_ONLY_MEASUREMENTS,
     REAL_ONLY_MEASUREMENTS,
@@ -43,8 +43,10 @@ class TwoPointXY(YAMLSerializable):
     the Measurement enum (e.g., for Galaxies: shape measurements before counts).
     """
 
-    x: InferredGalaxyZDist
-    y: InferredGalaxyZDist
+    # Use the generic ProjectedField protocol so other fields implementations can be
+    # used
+    x: ProjectedField
+    y: ProjectedField
     x_measurement: Measurement
     y_measurement: Measurement
 
@@ -66,8 +68,10 @@ class TwoPointXY(YAMLSerializable):
                 f"are not compatible."
             )
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
         """Equality test for TwoPointXY objects."""
+        if not isinstance(other, TwoPointXY):
+            return NotImplemented
         return (
             self.x == other.x
             and self.y == other.y
@@ -141,7 +145,7 @@ class TwoPointHarmonic(YAMLSerializable):
         elif self.window_ells is not None:
             raise ValueError("window_ells must be None if window is None.")
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
         """Equality test for TwoPointHarmonic objects."""
         if not isinstance(other, TwoPointHarmonic):
             raise ValueError("Can only compare TwoPointHarmonic objects.")
@@ -165,7 +169,7 @@ class TwoPointHarmonic(YAMLSerializable):
     def n_observations(self) -> int:
         """Return the number of observations described by these metadata.
 
-        :return: The number of observations.
+        :returns: The number of observations.
         """
         if self.window is None:
             return self.ells.shape[0]
@@ -187,7 +191,7 @@ class TwoPointReal(YAMLSerializable):
     XY: TwoPointXY
     thetas: npt.NDArray[np.float64]
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate the TwoPointReal data.
 
         Make sure the window is
@@ -211,7 +215,7 @@ class TwoPointReal(YAMLSerializable):
         """Return the SACC name for the two-point function."""
         return _type_to_sacc_string_real(self.XY.x_measurement, self.XY.y_measurement)
 
-    def __eq__(self, other) -> bool:
+    def __eq__(self, other: object) -> bool:
         """Equality test for TwoPointReal objects."""
         if not isinstance(other, TwoPointReal):
             raise ValueError("Can only compare TwoPointReal objects.")
@@ -221,7 +225,7 @@ class TwoPointReal(YAMLSerializable):
     def n_observations(self) -> int:
         """Return the number of observations described by these metadata.
 
-        :return: The number of observations.
+        :returns: The number of observations.
         """
         return self.thetas.shape[0]
 

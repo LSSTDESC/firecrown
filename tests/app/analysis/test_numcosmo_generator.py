@@ -5,23 +5,23 @@ in firecrown.app.analysis._numcosmo module.
 """
 
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
 import pytest
+from numcosmo_py import Nc, Ncm
 
-from numcosmo_py import Ncm, Nc
-
-from firecrown.likelihood import NamedParameters
 from firecrown.app.analysis._numcosmo import (
-    ConfigOptions,
     NAME_MAP,
+    ConfigOptions,
     NumCosmoConfigGenerator,
     _set_standard_params,
 )
 from firecrown.app.analysis._types import (
-    Frameworks,
-    FrameworkCosmology,
     CCLCosmologySpec,
+    FrameworkCosmology,
+    Frameworks,
 )
+from firecrown.likelihood import NamedParameters
 
 
 @pytest.fixture(name="numcosmo_init", scope="session")
@@ -48,8 +48,7 @@ def fixture_minimal_factory_file(tmp_path: Path) -> Path:
     - Mock SACC data with 3 data points
     """
     factory_file = tmp_path / "factory.py"
-    factory_file.write_text(
-        """
+    factory_file.write_text("""
 import sacc
 import numpy as np
 from firecrown.likelihood.number_counts import NumberCounts
@@ -77,8 +76,7 @@ def build_likelihood(_):
     likelihood = ConstGaussian(statistics=statistics)
     likelihood.read(sacc_data)
     return likelihood
-""".strip()
-    )
+""".strip())
     return factory_file
 
 

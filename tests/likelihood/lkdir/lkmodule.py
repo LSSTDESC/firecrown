@@ -3,10 +3,11 @@ Provides a trivial likelihood class and factory function for testing purposes.
 """
 
 import sacc
-from firecrown.updatable import DerivedParameterCollection, DerivedParameter
+
 from firecrown.likelihood._likelihood import Likelihood, NamedParameters
 from firecrown.modeling_tools import ModelingTools
-from firecrown import parameters
+from firecrown import updatable
+from firecrown.updatable import DerivedParameter, DerivedParameterCollection
 
 
 class EmptyLikelihood(Likelihood):
@@ -58,7 +59,7 @@ class SamplerParameterLikelihood(Likelihood):
         parameter_prefix value and creates a sampler parameter called "sampler_param0".
         """
         super().__init__(parameter_prefix=params.get_string("parameter_prefix"))
-        self.sampler_param0 = parameters.register_new_updatable_parameter(
+        self.sampler_param0 = updatable.register_new_updatable_parameter(
             default_value=1.0
         )
 
@@ -74,7 +75,7 @@ class DerivedParameterLikelihood(Likelihood):
     """A minimal likelihood for testing. This likelihood requires a parameter
     named 'sacc_filename'."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the DerivedParameterLikelihood where _get_derived_parameters
         creates a derived parameter called "derived_param0".
         """
@@ -94,16 +95,16 @@ class DerivedParameterLikelihood(Likelihood):
         return -3.14
 
 
-def parameterized_likelihood(params: NamedParameters):
+def parameterized_likelihood(params: NamedParameters) -> ParamaterizedLikelihood:
     """Return a ParameterizedLikelihood object."""
     return ParamaterizedLikelihood(params)
 
 
-def sampler_parameter_likelihood(params: NamedParameters):
+def sampler_parameter_likelihood(params: NamedParameters) -> SamplerParameterLikelihood:
     """Return a SamplerParameterLikelihood object."""
     return SamplerParameterLikelihood(params)
 
 
-def derived_parameter_likelihood():
+def derived_parameter_likelihood() -> DerivedParameterLikelihood:
     """Return a DerivedParameterLikelihood object."""
     return DerivedParameterLikelihood()

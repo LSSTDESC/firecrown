@@ -3,36 +3,37 @@
 Tests CosmoSIS configuration generation, INI file formatting, and parameter handling.
 """
 
-from pathlib import Path
 import configparser
+from pathlib import Path
+
 import pytest
 
-from firecrown.likelihood import NamedParameters
 from firecrown.app.analysis._cosmosis import (
-    format_comment,
-    add_comment_block,
+    COSMOLOGICAL_PARAMETERS,
+    NAME_MAP,
+    CosmosisConfigGenerator,
     _add_cosmology_modules,
     _add_firecrown_likelihood,
-    create_config,
-    add_models,
-    format_float,
+    add_comment_block,
     add_firecrown_model,
-    create_values_config,
     add_model_priors,
+    add_models,
+    create_config,
     create_priors_config,
-    CosmosisConfigGenerator,
-    NAME_MAP,
-    COSMOLOGICAL_PARAMETERS,
+    create_values_config,
+    format_comment,
+    format_float,
 )
 from firecrown.app.analysis._types import (
-    Frameworks,
-    FrameworkCosmology,
     CCLCosmologySpec,
+    FrameworkCosmology,
+    Frameworks,
+    Model,
     Parameter,
     PriorGaussian,
     PriorUniform,
-    Model,
 )
+from firecrown.likelihood import NamedParameters
 
 
 @pytest.fixture(name="vanilla_cosmo")
@@ -186,6 +187,13 @@ class TestFormatFloat:
             result = format_float(value)
             assert "." in result or "e" in result
 
+    def test_format_float_round_trip(self) -> None:
+        """Test that formatted floats read back as the same value."""
+        test_values = [0.2664315, 0.0491685, 0.6727, 1.23885511, 2.1e-9, 1.0 / 3.0]
+        for value in test_values:
+            assert float(format_float(value)) == value
+        assert format_float(0.2664315) == "0.2664315"
+
 
 class TestAddCosmologyModules:
     """Tests for _add_cosmology_modules function."""
@@ -243,18 +251,21 @@ class TestAddFirecrownLikelihood:
         cfg = configparser.ConfigParser(allow_no_value=True)
         build_params = NamedParameters({})
 
-        _add_firecrown_likelihood(cfg, "factory.py", build_params)
+        _add_firecrown_likelihood(
+            cfg, "firecrown_cosmosis.py", "factory.py", build_params
+        )
 
-        assert "firecrown_likelihood" in cfg
-        assert "file" in cfg["firecrown_likelihood"]
-        assert "likelihood_source" in cfg["firecrown_likelihood"]
+        assert cfg["firecrown_likelihood"]["file"] == "firecrown_cosmosis.py"
+        assert cfg["firecrown_likelihood"]["likelihood_source"] == "factory.py"
 
     def test_add_firecrown_likelihood_with_params(self) -> None:
         """Test adding likelihood with build parameters."""
         cfg = configparser.ConfigParser(allow_no_value=True)
         build_params = NamedParameters({"sacc_file": "data.sacc", "option": "value"})
 
-        _add_firecrown_likelihood(cfg, "factory.py", build_params)
+        _add_firecrown_likelihood(
+            cfg, "firecrown_cosmosis.py", "factory.py", build_params
+        )
 
         assert cfg["firecrown_likelihood"]["sacc_file"] == "data.sacc"
         assert cfg["firecrown_likelihood"]["option"] == "value"

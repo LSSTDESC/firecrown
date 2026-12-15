@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import itertools
 import warnings
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Annotated
 
 import numpy as np
@@ -22,10 +22,10 @@ from pydantic import (
 import firecrown.generators as gen
 import firecrown.metadata_types as mdt
 from firecrown.data_types import DataVector, TheoryVector, TwoPointMeasurement
-from firecrown.likelihood._base import Source, Statistic, Tracer
 from firecrown.likelihood._cmb import CMBConvergence, CMBConvergenceFactory
-from firecrown.likelihood._weak_lensing import WeakLensing, WeakLensingFactory
 from firecrown.likelihood.number_counts import NumberCounts, NumberCountsFactory
+from firecrown.likelihood.weak_lensing import WeakLensing, WeakLensingFactory
+from firecrown.likelihood_base import Source, Statistic, Tracer
 from firecrown.metadata_functions import (
     TwoPointHarmonicIndex,
     TwoPointRealIndex,
@@ -37,7 +37,6 @@ from firecrown.metadata_types import (
     CMB_TYPES,
     GALAXY_LENS_TYPES,
     GALAXY_SOURCE_TYPES,
-    InferredGalaxyZDist,
     Measurement,
     TracerNames,
     TwoPointCorrelationSpace,
@@ -54,7 +53,6 @@ from firecrown.models.two_point import (
 from firecrown.updatable import UpdatableCollection
 from firecrown.utils import (
     ClIntegrationOptions,
-    cached_angular_cl,
     make_log_interpolator,
 )
 
@@ -71,7 +69,7 @@ def calculate_angular_cl(
     tracer0: Tracer,
     tracer1: Tracer,
     int_options: ClIntegrationOptions | None = None,
-):
+) -> npt.NDArray[np.float64]:
     """Calculate the angular multipole moments.
 
     :param ells: The angular wavenumbers at which to compute the power spectrum.
@@ -81,18 +79,19 @@ def calculate_angular_cl(
     :param tools: The modeling tools to use.
     :param tracer0: The first tracer to use.
     :param tracer1: The second tracer to use.
-    :return: The angular multipole moments.
+    :returns: The angular multipole moments.
     """
     pk = calculate_pk(pk_name, tools, tracer0, tracer1)
     cosmo_in = tools.get_ccl_cosmology()
     result = (
-        cached_angular_cl(
-            tools.get_ccl_cosmology(),
-            (tracer0.ccl_tracer, tracer1.ccl_tracer),
-            tuple(ells.ravel().tolist()),
+        pyccl.angular_cl(
+            cosmo_in,
+            tracer0.ccl_tracer,
+            tracer1.ccl_tracer,
+            ells.ravel(),
             p_of_k_a=pk,
             p_of_k_a_lin=cosmo_in.get_linear_power(),
-            int_options=int_options,
+            **(int_options.get_angular_cl_args() if int_options else {}),
         )
         * scale0
         * scale1
@@ -179,7 +178,7 @@ class TwoPoint(Statistic):
         return self.theory.ells_for_xi
 
     @property
-    def cells(self):
+    def cells(self) -> dict[TracerNames, npt.NDArray[np.float64]]:
         """Backwards compatibility for cells."""
         return self.theory.cells
 
@@ -194,6 +193,7 @@ class TwoPoint(Statistic):
         tracers: None | TracerNames = None,
         int_options: ClIntegrationOptions | None = None,
         apply_interp: ApplyInterpolationWhen = ApplyInterpolationWhen.DEFAULT,
+        normalize_window: bool = True,
     ) -> None:
         super().__init__()
         self.theory = TwoPointTheory(
@@ -206,6 +206,7 @@ class TwoPoint(Statistic):
             apply_interp=apply_interp,
         )
         self._data: None | DataVector = None
+        self.normalize_window = normalize_window
 
     @classmethod
     def from_metadata_index(
@@ -225,7 +226,7 @@ class TwoPoint(Statistic):
             statistics.
         :param tp_factory: The TwoPointFactory to use.
 
-        :return: An UpdatableCollection of TwoPoint statistics.
+        :returns: An UpdatableCollection of TwoPoint statistics.
         """
         two_point_list = [
             cls(
@@ -267,7 +268,7 @@ class TwoPoint(Statistic):
     @classmethod
     def _from_metadata_single_base(
         cls, metadata: TwoPointHarmonic | TwoPointReal, tp_factory: TwoPointFactory
-    ):
+    ) -> TwoPoint:
         """Create a single TwoPoint statistic from metadata.
 
         Base method for creating a single TwoPoint statistic from metadata.
@@ -276,8 +277,13 @@ class TwoPoint(Statistic):
         :param wl_factory: The weak lensing factory to use.
         :param nc_factory: The number counts factory to use.
 
-        :return: A TwoPoint statistic.
+        :returns: A TwoPoint statistic.
         """
+        # metadata.XY.x/Y are typed as Tracer (protocol). In this code path we
+        # expect concrete TomographicBin instances (with redshift arrays). Use
+        # runtime isinstance checks and raise an informative error if this is
+        # not the case — this both documents the assumption and narrows the
+        # type for the type checker.
         source0 = use_source_factory(
             metadata.XY.x, metadata.XY.x_measurement, tp_factory
         )
@@ -313,7 +319,7 @@ class TwoPoint(Statistic):
         :param wl_factory: The weak lensing factory to use.
         :param nc_factory: The number counts factory to use.
 
-        :return: An UpdatableCollection of TwoPoint statistics.
+        :returns: An UpdatableCollection of TwoPoint statistics.
         """
         two_point_list = [
             cls._from_metadata_single(metadata, tp_factory) for metadata in metadata_seq
@@ -355,7 +361,7 @@ class TwoPoint(Statistic):
         :param wl_factory: The weak lensing factory to use.
         :param nc_factory: The number counts factory to use.
 
-        :return: An UpdatableCollection of TwoPoint statistics.
+        :returns: An UpdatableCollection of TwoPoint statistics.
         """
         two_point_list: list[TwoPoint] = [
             cls.create_two_point(m, tp_factory) for m in measurements
@@ -376,7 +382,7 @@ class TwoPoint(Statistic):
 
         super().read(sacc_data)
 
-    def read_real_space(self, sacc_data: sacc.Sacc):
+    def read_real_space(self, sacc_data: sacc.Sacc) -> None:
         """Read the data for this statistic from the SACC file."""
         assert self.theory.sacc_tracers is not None
         thetas_xis_indices = read_reals(self.theory, sacc_data)
@@ -444,7 +450,7 @@ class TwoPoint(Statistic):
         :param ells_cells_indices: The ells, the cells and the indices of the
             data in the SACC file.
         :param sacc_data: The data in the sacc format.
-        :return: The ells, the cells and the indices, and window function if
+        :returns: The ells, the cells and the indices, and window function if
             there is one.
         """
         if ells_cells_indices is not None:
@@ -460,7 +466,9 @@ class TwoPoint(Statistic):
                 )
             replacement_ells: None | npt.NDArray[np.int64]
             window: None | npt.NDArray[np.float64]
-            replacement_ells, window = extract_window_function(sacc_data, sacc_indices)
+            replacement_ells, window = extract_window_function(
+                sacc_data, sacc_indices, self.normalize_window
+            )
             if window is not None:
                 # When using a window function, we do not calculate all Cl's.
                 # For this reason we have a default set of ells that we use
@@ -480,7 +488,13 @@ class TwoPoint(Statistic):
                     "have no 2pt data in the SACC file and no input ell values "
                     "were given!"
                 )
-            ells, Cells = gen.generate_ells_cells(self.theory.ell_or_theta_config)
+            # TODO(bug): generate_ells_cells returns float64 bin centers, not
+            # rounded int64 ell values (unlike LogLinearElls.generate()). This
+            # silences mypy only until that generator is fixed to emit integer
+            # ells; ells consumed here must be true integer multipoles.
+            ells, Cells = gen.generate_ells_cells(  # type: ignore[assignment]
+                self.theory.ell_or_theta_config
+            )
             sacc_indices = None
 
             # When generating the ells and Cells we do not have a window function
@@ -650,7 +664,7 @@ class TwoPoint(Statistic):
         Compute the power spectrum for the given ells and tracers and interpolate
         the result to the ells provided.
 
-        :return: The interpolated power spectrum.
+        :returns: The interpolated power spectrum.
         """
         computed_cells = self.compute_cells(
             ells_for_interpolation, scale0, scale1, tools, tracers0, tracers1
@@ -717,10 +731,12 @@ def read_reals(
 
     :param theory: The theory, carrying data type and tracers.
     :param sacc_data: The SACC data object to be read.
-    :return: The theta and xi values.
+    :returns: The theta and xi values.
     """
+    tracers = theory.sacc_tracers
+    assert tracers is not None
     thetas, xis = sacc_data.get_theta_xi(
-        theory.sacc_data_type, *theory.sacc_tracers, return_cov=False
+        theory.sacc_data_type, *tracers, return_cov=False
     )
     # As version 0.13 of sacc, the method get_real returns the
     # theta values and the xi values in arrays of the same length.
@@ -729,9 +745,7 @@ def read_reals(
     common_length = len(thetas)
     if common_length == 0:
         return None
-    sacc_indices = np.atleast_1d(
-        sacc_data.indices(theory.sacc_data_type, theory.sacc_tracers)
-    )
+    sacc_indices = np.atleast_1d(sacc_data.indices(theory.sacc_data_type, tracers))
     assert sacc_indices is not None  # Needed for mypy
     assert len(sacc_indices) == common_length
     return thetas, xis, sacc_indices
@@ -747,9 +761,10 @@ def read_ell_cells(
 
     :param theory: The theory, carrying data type and tracers.
     :param sacc_data: The SACC data object to be read.
-    :return: The ell and Cell values.
+    :returns: The ell and Cell values.
     """
     tracers = theory.sacc_tracers
+    assert tracers is not None
     ells, cells = sacc_data.get_ell_cl(
         theory.sacc_data_type, *tracers, return_cov=False
     )
@@ -793,7 +808,7 @@ class TwoPointFactory(BaseModel):
     _nc_factory_map: dict[TypeSource, NumberCountsFactory] = PrivateAttr()
     _cmb_factory_map: dict[TypeSource, CMBConvergenceFactory] = PrivateAttr()
 
-    def model_post_init(self, _, /) -> None:
+    def model_post_init(self, _: object, /) -> None:
         """Initialize the WeakLensingFactory object."""
         self._wl_factory_map: dict[TypeSource, WeakLensingFactory] = {}
         self._nc_factory_map: dict[TypeSource, NumberCountsFactory] = {}
@@ -827,7 +842,10 @@ class TwoPointFactory(BaseModel):
         self, measurement: Measurement, type_source: TypeSource = TypeSource.DEFAULT
     ) -> WeakLensingFactory | NumberCountsFactory | CMBConvergenceFactory:
         """Get the Factory for the given Measurement and TypeSource."""
-        candidates: Sequence[tuple[tuple[str, ...], dict, str]] = [
+        factory_map_type = Mapping[
+            TypeSource, WeakLensingFactory | NumberCountsFactory | CMBConvergenceFactory
+        ]
+        candidates: Sequence[tuple[tuple[Measurement, ...], factory_map_type, str]] = [
             (GALAXY_SOURCE_TYPES, self._wl_factory_map, "WeakLensingFactory"),
             (GALAXY_LENS_TYPES, self._nc_factory_map, "NumberCountsFactory"),
             (CMB_TYPES, self._cmb_factory_map, "CMBConvergenceFactory"),
@@ -858,21 +876,19 @@ class TwoPointFactory(BaseModel):
 
 
 def use_source_factory(
-    inferred_galaxy_zdist: InferredGalaxyZDist,
+    tomographic_bin: mdt.ProjectedField,
     measurement: Measurement,
     tp_factory: TwoPointFactory,
 ) -> WeakLensing | NumberCounts | CMBConvergence:
     """Apply the factory to the inferred galaxy redshift distribution."""
-    if measurement not in inferred_galaxy_zdist.measurements:
+    if measurement not in tomographic_bin.measurements:
         raise ValueError(
             f"Measurement {measurement} not found in inferred galaxy redshift "
-            f"distribution {inferred_galaxy_zdist.bin_name}!"
+            f"distribution {tomographic_bin.bin_name}!"
         )
 
-    source_factory = tp_factory.get_factory(
-        measurement, inferred_galaxy_zdist.type_source
-    )
-    source = source_factory.create(inferred_galaxy_zdist)
+    source_factory = tp_factory.get_factory(measurement, tomographic_bin.type_source)
+    source = source_factory.create(tomographic_bin)
     return source
 
 

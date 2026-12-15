@@ -4,27 +4,27 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from typing import final
+from typing import cast, final
 
 import numpy as np
 import pyccl
+import sacc
 
-from firecrown.updatable import register_new_updatable_parameter
 from firecrown.likelihood.number_counts._args import NumberCountsArgs
-from firecrown.likelihood._base import (
+from firecrown.likelihood_base import (
     SourceGalaxy,
     SourceGalaxySystematic,
     Tracer,
 )
-from firecrown.metadata_types import InferredGalaxyZDist
+from firecrown.metadata_types import TomographicBin
 from firecrown.modeling_tools import ModelingTools
 from firecrown.updatable import (
     DerivedParameter,
     DerivedParameterCollection,
     ParamsMap,
     UpdatableCollection,
+    register_new_updatable_parameter,
 )
-
 
 NUMBER_COUNTS_DEFAULT_BIAS = 1.5
 
@@ -57,8 +57,9 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
         self.has_rsd = has_rsd
         self.derived_scale = derived_scale
 
-        self.bias = register_new_updatable_parameter(
-            default_value=NUMBER_COUNTS_DEFAULT_BIAS
+        self.bias: float = cast(
+            float,
+            register_new_updatable_parameter(default_value=NUMBER_COUNTS_DEFAULT_BIAS),
         )
         self.systematics: UpdatableCollection[
             SourceGalaxySystematic[NumberCountsArgs]
@@ -70,7 +71,7 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
     @classmethod
     def create_ready(
         cls,
-        inferred_zdist: InferredGalaxyZDist,
+        tomographic_bin: TomographicBin,
         has_rsd: bool = False,
         derived_scale: bool = False,
         scale: float = 1.0,
@@ -81,16 +82,16 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
         This is the recommended way to create a NumberCounts object. It creates
         a fully initialized object.
 
-        :param inferred_zdist: the inferred redshift distribution
+        :param tomographic_bin: the inferred redshift distribution
         :param has_rsd: whether to include RSD in the tracer
         :param derived_scale: whether to include a derived parameter for the scale
             of the tracer
         :param scale: the initial scale of the tracer
         :param systematics: a list of systematics to apply to the tracer
-        :return: a fully initialized NumberCounts object
+        :returns: a fully initialized NumberCounts object
         """
         obj = cls(
-            sacc_tracer=inferred_zdist.bin_name,
+            sacc_tracer=tomographic_bin.bin_name,
             systematics=systematics,
             has_rsd=has_rsd,
             derived_scale=derived_scale,
@@ -99,8 +100,8 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
         # pylint: disable=unexpected-keyword-arg
         obj.tracer_args = NumberCountsArgs(
             scale=obj.scale,
-            z=inferred_zdist.z,
-            dndz=inferred_zdist.dndz,
+            z=tomographic_bin.z,
+            dndz=tomographic_bin.dndz,
             bias=None,
             mag_bias=None,
         )
@@ -122,7 +123,7 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
     def _get_derived_parameters(self) -> DerivedParameterCollection:
         """Return the derived parameters for this source.
 
-        :return: the derived parameters
+        :returns: the derived parameters
         """
         if self.derived_scale:
             assert self.current_tracer_args is not None
@@ -137,7 +138,7 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
 
         return derived_parameters
 
-    def _read(self, sacc_data) -> None:
+    def _read(self, sacc_data: sacc.Sacc) -> None:
         """Read the data for this source from the SACC file.
 
         :param sacc_data: The data in the sacc format.
@@ -159,7 +160,7 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
         """Create the tracers for this source.
 
         :param tools: the ModelingTools used to create the tracers
-        :return: a tuple of tracers and the updated tracer_args
+        :returns: a tuple of tracers and the updated tracer_args
         """
         tracer_args = self.tracer_args
         tracer_args = replace(tracer_args, bias=self.bias * np.ones_like(tracer_args.z))
@@ -225,7 +226,7 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
     def get_scale(self) -> float:
         """Return the scale for this source.
 
-        :return: the scale for this source.
+        :returns: the scale for this source.
         """
         assert self.current_tracer_args
         return self.current_tracer_args.scale

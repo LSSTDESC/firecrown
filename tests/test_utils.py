@@ -2,37 +2,50 @@
 Tests for the firecrown.utils modle.
 """
 
-import pytest
+import re
+from pathlib import Path
+from typing import cast
+
 import numpy as np
+import numpy.typing as npt
 import pyccl
+import pytest
+import sacc
 from numpy.testing import assert_allclose
+from pydantic import BaseModel
 
 from firecrown.utils import (
-    upper_triangle_indices,
-    save_to_sacc,
-    compare_optional_arrays,
-    compare_optionals,
+    ClIntegrationMethod,
+    ClIntegrationOptions,
+    ClLimberMethod,
     base_model_from_yaml,
     base_model_to_yaml,
-    ClIntegrationMethod,
-    ClLimberMethod,
-    ClIntegrationOptions,
-    make_log_interpolator,
     cached_angular_cl,
+    compare_optional_arrays,
+    compare_optionals,
+    ensure_path,
+    load_sacc_data,
+    make_log_interpolator,
+    save_to_sacc,
+    upper_triangle_indices,
 )
+from firecrown.likelihood._statistic import TrivialStatistic
+from firecrown.modeling_tools import ModelingTools
 
 
-def test_upper_triangle_indices_nonzero():
+def test_upper_triangle_indices_nonzero() -> None:
     indices = list(upper_triangle_indices(3))
     assert indices == [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)]
 
 
-def test_upper_triangle_indices_zero():
+def test_upper_triangle_indices_zero() -> None:
     indices = list(upper_triangle_indices(0))
     assert not indices
 
 
-def test_save_to_sacc(trivial_stats, sacc_data_for_trivial_stat):
+def test_save_to_sacc(
+    trivial_stats: list[TrivialStatistic], sacc_data_for_trivial_stat: sacc.Sacc
+) -> None:
     stat = trivial_stats[0]
     stat.read(sacc_data_for_trivial_stat)
     idx = np.arange(stat.count)
@@ -47,7 +60,9 @@ def test_save_to_sacc(trivial_stats, sacc_data_for_trivial_stat):
     assert all(new_sacc.data[i].value == d for i, d in zip(idx, new_data_vector))
 
 
-def test_save_to_sacc_strict_fail(trivial_stats, sacc_data_for_trivial_stat):
+def test_save_to_sacc_strict_fail(
+    trivial_stats: list[TrivialStatistic], sacc_data_for_trivial_stat: sacc.Sacc
+) -> None:
     stat = trivial_stats[0]
     stat.read(sacc_data_for_trivial_stat)
     idx = np.arange(stat.count - 1)
@@ -62,7 +77,9 @@ def test_save_to_sacc_strict_fail(trivial_stats, sacc_data_for_trivial_stat):
         )
 
 
-def test_save_to_sacc_non_sttrict(trivial_stats, sacc_data_for_trivial_stat):
+def test_save_to_sacc_non_sttrict(
+    trivial_stats: list[TrivialStatistic], sacc_data_for_trivial_stat: sacc.Sacc
+) -> None:
     stat = trivial_stats[0]
     stat.read(sacc_data_for_trivial_stat)
     idx = np.arange(stat.count)
@@ -77,9 +94,95 @@ def test_save_to_sacc_non_sttrict(trivial_stats, sacc_data_for_trivial_stat):
     assert all(new_sacc.data[i].value == d for i, d in zip(idx, new_data_vector))
 
 
-def test_compare_optional_arrays_():
-    x = np.array([1, 2, 3])
-    y = np.array([1, 2, 3])
+def _make_minimal_sacc() -> sacc.Sacc:
+    """Build a minimal but valid SACC object for round-trip tests."""
+    s = sacc.Sacc()
+    s.add_tracer("misc", "tracer1")
+    return s
+
+
+# Extensions that do not announce a specific SACC format, so the format must
+# be determined from the file contents. ``.sacc`` is used by several examples.
+_AMBIGUOUS_SUFFIXES = [".sacc", ""]
+
+
+@pytest.mark.parametrize("suffix", [".fits", *_AMBIGUOUS_SUFFIXES])
+def test_load_sacc_data_loads_fits(tmp_path: Path, suffix: str) -> None:
+    """load_sacc_data reads FITS content, including from ambiguous extensions.
+
+    When the extension does not announce a format (e.g. the ``.sacc`` files
+    used by several examples, or a file with no extension), SACC detects FITS
+    from the file contents and the file is loaded successfully.
+    """
+    input_file = tmp_path / f"data{suffix}"
+    _make_minimal_sacc().save_fits(str(input_file), overwrite=True)
+
+    loaded = load_sacc_data(input_file)
+
+    assert isinstance(loaded, sacc.Sacc)
+    assert len(loaded.tracers) == 1
+
+
+@pytest.mark.parametrize("suffix", [".hdf5", ".h5", *_AMBIGUOUS_SUFFIXES])
+def test_load_sacc_data_loads_hdf5(tmp_path: Path, suffix: str) -> None:
+    """load_sacc_data reads HDF5 content, including from ambiguous extensions.
+
+    This is the case that regressed under SACC 2.2: an HDF5 file named with an
+    extension that does not announce HDF5 (e.g. ``.sacc``) must still be loaded
+    successfully via content detection.
+    """
+    input_file = tmp_path / f"data{suffix}"
+    _make_minimal_sacc().save_hdf5(str(input_file))
+
+    loaded = load_sacc_data(input_file)
+
+    assert isinstance(loaded, sacc.Sacc)
+    assert len(loaded.tracers) == 1
+
+
+def test_load_sacc_data_accepts_string_path(tmp_path: Path) -> None:
+    """load_sacc_data accepts a string path as well as a Path object."""
+    input_file = tmp_path / "data.sacc"
+    _make_minimal_sacc().save_fits(str(input_file), overwrite=True)
+
+    loaded = load_sacc_data(str(input_file))
+
+    assert isinstance(loaded, sacc.Sacc)
+
+
+def test_load_sacc_data_missing_file_raises(tmp_path: Path) -> None:
+    """load_sacc_data raises FileNotFoundError for a non-existent file."""
+    with pytest.raises(FileNotFoundError, match="SACC file not found"):
+        load_sacc_data(tmp_path / "does_not_exist.sacc")
+
+
+def test_load_sacc_data_unrecognized_content_raises(tmp_path: Path) -> None:
+    """load_sacc_data raises ValueError when content is neither FITS nor HDF5."""
+    bad_file = tmp_path / "corrupted.sacc"
+    bad_file.write_text("This is not a valid SACC file format")
+
+    with pytest.raises(
+        ValueError,
+        match=re.compile(
+            "Failed to load SACC data from file.*"
+            "could not be read as either HDF5 or FITS format",
+            re.DOTALL,
+        ),
+    ):
+        load_sacc_data(bad_file)
+
+
+@pytest.mark.parametrize("value", ["some/path.sacc", Path("some/path.sacc")])
+def test_ensure_path_returns_path(value: str | Path) -> None:
+    """ensure_path returns a Path for both str and Path inputs."""
+    result = ensure_path(value)
+    assert isinstance(result, Path)
+    assert result == Path("some/path.sacc")
+
+
+def test_compare_optional_arrays_() -> None:
+    x: npt.NDArray[np.int64] = np.array([1, 2, 3])
+    y: npt.NDArray[np.int64] = np.array([1, 2, 3])
     assert compare_optional_arrays(x, y)
 
     z = np.array([1, 2, 4])
@@ -95,12 +198,12 @@ def test_compare_optional_arrays_():
     assert not compare_optional_arrays(a, q)
 
 
-def test_base_model_from_yaml_wrong():
+def test_base_model_from_yaml_wrong() -> None:
     with pytest.raises(ValueError):
-        _ = base_model_from_yaml(str, "wrong")
+        _ = base_model_from_yaml(cast(type[BaseModel], str), "wrong")
 
 
-def test_compare_optionals():
+def test_compare_optionals() -> None:
     x = "test"
     y = "test"
     assert compare_optionals(x, y)
@@ -122,7 +225,7 @@ def test_compare_optionals():
     name="limber_method",
     params=[ClLimberMethod.GSL_SPLINE, ClLimberMethod.GSL_QAG_QUAD],
 )
-def fixture_limber_method(request):
+def fixture_limber_method(request: pytest.FixtureRequest) -> ClLimberMethod:
     return request.param
 
 
@@ -130,17 +233,17 @@ def fixture_limber_method(request):
     name="limber_max_error",
     params=[None, 0.1, 0.2],
 )
-def fixture_limber_max_error(request):
+def fixture_limber_max_error(request: pytest.FixtureRequest) -> float | None:
     return request.param
 
 
 @pytest.fixture(name="fkem_chi_min", params=[None, 0.05, 0.082])
-def fixture_fkem_chi_min(request):
+def fixture_fkem_chi_min(request: pytest.FixtureRequest) -> float | None:
     return request.param
 
 
 @pytest.fixture(name="fkem_Nchi", params=[None, 10, 20])
-def fixture_fkem_Nchi(request):
+def fixture_fkem_Nchi(request: pytest.FixtureRequest) -> int | None:
     return request.param
 
 
@@ -148,11 +251,11 @@ def fixture_fkem_Nchi(request):
     name="l_limber",
     params=[40, 60],
 )
-def fixture_l_limber(request):
+def fixture_l_limber(request: pytest.FixtureRequest) -> int:
     return request.param
 
 
-def test_cl_integration_options_limber(limber_method: ClLimberMethod):
+def test_cl_integration_options_limber(limber_method: ClLimberMethod) -> None:
     int_options = ClIntegrationOptions(
         method=ClIntegrationMethod.LIMBER, limber_method=limber_method
     )
@@ -171,7 +274,7 @@ def test_cl_integration_options_limber(limber_method: ClLimberMethod):
     assert int_options == int_options2
 
 
-def test_cl_integration_options_limber_yaml(limber_method: ClLimberMethod):
+def test_cl_integration_options_limber_yaml(limber_method: ClLimberMethod) -> None:
     int_options_yaml = f"""
     method: LIMBER
     limber_method: {limber_method.lower()}
@@ -186,7 +289,7 @@ def test_cl_integration_options_fkem_auto(
     limber_max_error: float | None,
     fkem_chi_min: float | None,
     fkem_Nchi: int | None,
-):
+) -> None:
     int_options = ClIntegrationOptions(
         method=ClIntegrationMethod.FKEM_AUTO,
         limber_method=limber_method,
@@ -228,7 +331,7 @@ def test_cl_integration_options_fkem_auto_yaml(
     limber_max_error: float | None,
     fkem_chi_min: float | None,
     fkem_Nchi: int | None,
-):
+) -> None:
     int_options_yaml = f"""
     method: FKEM_AUTO
     limber_method: {limber_method.lower()}
@@ -249,7 +352,7 @@ def test_cl_integration_options_fkem_l_limber(
     fkem_chi_min: float | None,
     fkem_Nchi: int | None,
     l_limber: int,
-):
+) -> None:
     int_options = ClIntegrationOptions(
         method=ClIntegrationMethod.FKEM_L_LIMBER,
         limber_method=limber_method,
@@ -287,7 +390,7 @@ def test_cl_integration_options_fkem_l_limber_yaml(
     fkem_chi_min: float | None,
     fkem_Nchi: int | None,
     l_limber: int,
-):
+) -> None:
     int_options_yaml = f"""
     method: FKEM_L_LIMBER
     limber_method: {limber_method.lower()}
@@ -303,7 +406,7 @@ def test_cl_integration_options_fkem_l_limber_yaml(
     assert int_options.fkem_Nchi == fkem_Nchi
 
 
-def test_cl_integration_options_yaml_invalid():
+def test_cl_integration_options_yaml_invalid() -> None:
     int_options_yaml = """
     method: Im_not_a_valid_method
     limber_method: qag_quad
@@ -357,7 +460,7 @@ def test_cl_integration_options_yaml_invalid():
         base_model_from_yaml(ClIntegrationOptions, int_options_yaml)
 
 
-def test_cl_integration_options_limber_invalid():
+def test_cl_integration_options_limber_invalid() -> None:
     with pytest.raises(
         ValueError, match="l_limber is incompatible with ClIntegrationMethod.LIMBER"
     ):
@@ -396,7 +499,7 @@ def test_cl_integration_options_limber_invalid():
         )
 
 
-def test_cl_integration_options_fkem_auto_invalid():
+def test_cl_integration_options_fkem_auto_invalid() -> None:
     with pytest.raises(
         ValueError,
         match="l_limber is incompatible with ClIntegrationMethod.FKEM_AUTO",
@@ -408,7 +511,7 @@ def test_cl_integration_options_fkem_auto_invalid():
         )
 
 
-def test_cl_integration_options_fkem_l_limber_invalid():
+def test_cl_integration_options_fkem_l_limber_invalid() -> None:
     with pytest.raises(
         ValueError,
         match="limber_max_error is incompatible with ClIntegrationMethod.FKEM_L_LIMBER",
@@ -430,7 +533,7 @@ def test_cl_integration_options_fkem_l_limber_invalid():
         )
 
 
-def test_cl_integration_test_cmparison():
+def test_cl_integration_test_cmparison() -> None:
     int_options = ClIntegrationOptions(
         method=ClIntegrationMethod.LIMBER, limber_method=ClLimberMethod.GSL_SPLINE
     )
@@ -442,7 +545,7 @@ def test_cl_integration_test_cmparison():
     )
 
 
-def test_make_log_interpolator_positive():
+def test_make_log_interpolator_positive() -> None:
     x = np.arange(1, 3000)
     y = np.exp(x / 1.0e3) * x**1.43
 
@@ -451,7 +554,7 @@ def test_make_log_interpolator_positive():
     assert_allclose(f(x), y, atol=0.0, rtol=1e-12)
 
 
-def test_make_log_interpolator_negative():
+def test_make_log_interpolator_negative() -> None:
     x = np.arange(1, 3000)
     y = np.exp(x / 1.0e3) * (x - 1000.5)
 
@@ -460,7 +563,7 @@ def test_make_log_interpolator_negative():
     assert_allclose(f(x), y, atol=0.0, rtol=1e-12)
 
 
-def test_cached_angular_cl(tools_with_vanilla_cosmology):
+def test_cached_angular_cl(tools_with_vanilla_cosmology: ModelingTools) -> None:
     tools = tools_with_vanilla_cosmology
     cosmo = tools.get_ccl_cosmology()
 
@@ -471,14 +574,17 @@ def test_cached_angular_cl(tools_with_vanilla_cosmology):
 
     ells = tuple([10, 20, 30])
 
-    cl = cached_angular_cl(
-        cosmo, (tracer1, tracer2), ells, p_of_k_a="delta_matter:delta_matter"
-    )
+    with pytest.warns(DeprecationWarning, match="cached_angular_cl.*deprecated"):
+        cl = cached_angular_cl(
+            cosmo, (tracer1, tracer2), ells, p_of_k_a="delta_matter:delta_matter"
+        )
     assert len(cl) == len(ells)
     assert np.all(np.isfinite(cl))
 
 
-def test_cached_angular_cl_with_options(tools_with_vanilla_cosmology):
+def test_cached_angular_cl_with_options(
+    tools_with_vanilla_cosmology: ModelingTools,
+) -> None:
     tools = tools_with_vanilla_cosmology
     cosmo = tools.get_ccl_cosmology()
 
@@ -492,13 +598,14 @@ def test_cached_angular_cl_with_options(tools_with_vanilla_cosmology):
         method=ClIntegrationMethod.LIMBER, limber_method=ClLimberMethod.GSL_SPLINE
     )
 
-    cl = cached_angular_cl(
-        cosmo,
-        (tracer1, tracer2),
-        ells,
-        p_of_k_a="delta_matter:delta_matter",
-        int_options=int_options,
-    )
+    with pytest.warns(DeprecationWarning, match="cached_angular_cl.*deprecated"):
+        cl = cached_angular_cl(
+            cosmo,
+            (tracer1, tracer2),
+            ells,
+            p_of_k_a="delta_matter:delta_matter",
+            int_options=int_options,
+        )
     assert len(cl) == len(ells)
     assert np.all(np.isfinite(cl))
 
@@ -511,11 +618,15 @@ def test_cached_angular_cl_with_options(tools_with_vanilla_cosmology):
         (ClIntegrationMethod.FKEM_L_LIMBER, "fkem_l_limber"),
     ],
 )
-def test_yaml_serializable_to_yaml(method, expected):
+def test_yaml_serializable_to_yaml(method: ClIntegrationMethod, expected: str) -> None:
     # Add test to verify all enum values are covered
     all_methods = set(ClIntegrationMethod)
+    # Pytest's store_mark adds pytestmark; callable annotations cannot express it.
     test_methods = {
-        param[0] for param in test_yaml_serializable_to_yaml.pytestmark[0].args[1]
+        param[0]
+        for param in (
+            test_yaml_serializable_to_yaml.pytestmark  # type: ignore[attr-defined]
+        )[0].args[1]
     }
     assert (
         all_methods == test_methods
@@ -533,11 +644,17 @@ def test_yaml_serializable_to_yaml(method, expected):
         ("fkem_l_limber", ClIntegrationMethod.FKEM_L_LIMBER),
     ],
 )
-def test_yaml_serializable_from_yaml(yaml_str, expected):
+def test_yaml_serializable_from_yaml(
+    yaml_str: str, expected: ClIntegrationMethod
+) -> None:
     # Add test to verify all enum values are covered
     all_methods = set(ClIntegrationMethod)
+    # Pytest's store_mark adds pytestmark; callable annotations cannot express it.
     test_methods = {
-        param[1] for param in test_yaml_serializable_from_yaml.pytestmark[0].args[1]
+        param[1]
+        for param in (
+            test_yaml_serializable_from_yaml.pytestmark  # type: ignore[attr-defined]
+        )[0].args[1]
     }
     assert (
         all_methods == test_methods
