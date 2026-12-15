@@ -288,9 +288,10 @@ class TattAlignmentSystematic(WeakLensingSystematic):
     $A_i \times \frac{1 + z}{1 + z_{piv,i}}^{\alpha_i}$
 
     The density-dependent amplitude can also be expressed as $b_{TA} \times A_1(z)$,
-    which is a common parameterization in the literature. The user can choose this
-    parameterization by setting the `ia_a_d_is_bta` argument to True when creating
-    the TattAlignmentSystematic object.
+    which is a common parameterization in the literature
+    (as in `Blazek et. al 2017 <https://arxiv.org/abs/1708.09247>`).
+    The user can choose this parameterization by setting the `ia_a_d_is_bta`
+    argument to True when creating the TattAlignmentSystematic object.
 
     The following parameters are special Updatable parameters, which means that
     they can be updated by the sampler, sacc_tracer is going to be used as a
