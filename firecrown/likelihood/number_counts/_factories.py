@@ -128,12 +128,24 @@ class SpecZStretchFactory(BaseModel):
         Field(description="The type of the systematic."),
     ] = "SpecZStretchFactory"
 
+    kernel: Annotated[
+        Literal["gaussian", "lorentzian"],
+        Field(description="The kernel of the Fingers-of-God convolution."),
+    ] = "gaussian"
+
     def create(self, bin_name: str) -> SpecZStretch:
-        """Create a SpecZStretch object with the given tracer name."""
-        return SpecZStretch(bin_name)
+        """Create a SpecZStretch object with the given tracer name.
+
+        :param bin_name: the name of the bin
+        :returns: the created SpecZStretch object
+        """
+        return SpecZStretch(bin_name, kernel=self.kernel)
 
     def create_global(self) -> SpecZStretch:
-        """Create a SpecZStretch object with the given tracer name."""
+        """Required by the interface, but raises an error.
+
+        SpecZStretch systematics cannot be global.
+        """
         raise ValueError("SpecZStretch cannot be global.")
 
 

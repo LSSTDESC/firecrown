@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import warnings
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Annotated, Generic, Literal, TypeVar, cast, final
 
@@ -26,7 +26,6 @@ import pyccl.nl_pt
 import sacc
 from pydantic import BaseModel, ConfigDict, Field
 from scipy.interpolate import Akima1DInterpolator
-from scipy.signal import fftconvolve
 
 from firecrown.data_types import DataVector, TheoryVector
 from firecrown.modeling_tools import ModelingTools
@@ -1078,86 +1077,107 @@ class PhotoZShiftandStretchFactory(BaseModel):
         raise ValueError("PhotoZShiftandStretch cannot be global.")
 
 
-def dndz_stretch_fog_gaussian(
-    z,
-    dndz,
+def _convolve_dndz_fog(
+    z: npt.NDArray[np.float64],
+    dndz: npt.NDArray[np.float64],
     sigma_v: float,
+    kernel: Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]],
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-    """Apply the Fingers-of-God (FoG) effect on the spec-z distribution.
+    """Convolve a redshift distribution with a velocity dispersion kernel.
 
-    This function applies a gaussian kernel to model the FoG effect
-    due to velocity dispersion within a redshift bin.
+    The convolution integral is a sum over offsets up to 10 standard deviations of
+    the kernel, in steps of 0.05 standard deviations. The steps do not depend on the
+    redshift grid, which can be non-uniform. Between the grid points, dndz is
+    interpolated with the "makima" method. Outside the grid, dndz is zero.
 
-    :param z: the redshifts
-    :param dndz: the dndz
-    :param sigma_v: the velocity dispersion within the redshift bin in km/s
-    :return: the shifted and stretched dndz
+    :param z: the redshifts, in increasing order
+    :param dndz: the dndz, with any normalization
+    :param sigma_v: the velocity dispersion in km/s
+    :param kernel: the kernel as a function of the offset in standard deviations, with
+        any normalization
+    :returns: the redshifts and the convolved dndz
     """
-    z = np.asarray(z)
-    dndz = np.asarray(dndz)
-    c = 299792.458  # km/s
-
     if sigma_v < 0.0:
-        raise ValueError("Stretch Parameter (sigma_v) must be positive")
+        raise ValueError("The velocity dispersion sigma_v must not be negative")
     if sigma_v == 0.0:
         return z, dndz
 
-    n = z.shape[0]
-    dz = z[1] - z[0]
+    z_mean = np.trapezoid(z * dndz, z) / np.trapezoid(dndz, z)
+    sigma_s = (1.0 + z_mean) * sigma_v / (pyccl.physical_constants.CLIGHT * 1.0e-3)
 
-    z_mean = np.trapezoid(dndz * z, z)
-    sigma_s = (1 + z_mean) * sigma_v / c
+    offsets: npt.NDArray[np.float64] = np.arange(-200, 201, dtype=np.float64)
+    offsets *= 0.05
+    weights = kernel(offsets)
+    weights /= np.sum(weights)
 
-    z_kernel = (np.arange(n) - n // 2) * dz
-    kernel = np.exp(-0.5 * (z_kernel / sigma_s) ** 2)
-    kernel /= np.trapezoid(kernel, z)
+    dndz_interp = Akima1DInterpolator(z, dndz, method="makima")
+    dndz_offsets = dndz_interp(z[:, np.newaxis] - sigma_s * offsets, extrapolate=False)
+    dndz_new = np.nan_to_num(dndz_offsets) @ weights
 
-    dndz_new = fftconvolve(dndz, kernel, mode="same")
-    dndz_new /= np.trapezoid(dndz_new, z)
+    return z, np.clip(dndz_new, 0.0, None)
 
-    return z, dndz_new
+
+def dndz_stretch_fog_gaussian(
+    z: npt.NDArray[np.float64],
+    dndz: npt.NDArray[np.float64],
+    sigma_v: float,
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    r"""Apply the Fingers-of-God effect with a Gaussian kernel.
+
+    The redshift distribution is convolved with
+
+    .. math::
+
+        K(\Delta z) = \frac{1}{\sqrt{2\pi}\,\sigma_s}
+        \exp\left(-\frac{\Delta z^2}{2\sigma_s^2}\right),
+
+    where :math:`\sigma_s = (1 + \bar{z}) \sigma_v / c` is the redshift dispersion and
+    :math:`\bar{z}` is the mean redshift of the distribution. This is
+    the Gaussian model of `arXiv:2008.08706 <https://arxiv.org/abs/2008.08706>`_.
+
+    The redshift array is preserved. The part of the distribution that the convolution
+    moves outside the redshift array is lost.
+
+    :param z: the redshifts, in increasing order
+    :param dndz: the dndz, with any normalization
+    :param sigma_v: the velocity dispersion within the redshift bin in km/s. A
+        negative value raises a ValueError.
+    :returns: the redshifts and the convolved dndz
+    """
+    return _convolve_dndz_fog(z, dndz, sigma_v, lambda x: np.exp(-0.5 * x**2))
 
 
 def dndz_stretch_fog_lorentzian(
-    z,
-    dndz,
+    z: npt.NDArray[np.float64],
+    dndz: npt.NDArray[np.float64],
     sigma_v: float,
 ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
-    """Apply the Fingers-of-God (FoG) effect on the spec-z distribution.
+    r"""Apply the Fingers-of-God effect with a Lorentzian damping.
 
-    This function applies a lorentzian kernel to model the FoG effect
-    due to velocity dispersion within a redshift bin.
+    The redshift distribution is convolved with
 
-    :param z: the redshifts
-    :param dndz: the dndz
-    :param sigma_v: the velocity dispersion within the redshift bin in km/s
-    :return: the shifted and stretched dndz
+    .. math::
+
+        K(\Delta z) = \frac{1}{\sqrt{2}\,\sigma_s}
+        \exp\left(-\frac{\sqrt{2}\,|\Delta z|}{\sigma_s}\right),
+
+    where :math:`\sigma_s = (1 + \bar{z}) \sigma_v / c` is the redshift dispersion and
+    :math:`\bar{z}` is the mean redshift of the distribution. This is
+    the Lorentzian model of `arXiv:2008.08706 <https://arxiv.org/abs/2008.08706>`_. The
+    kernel is exponential in redshift and its Fourier transform is a Lorentzian.
+
+    The redshift array is preserved. The part of the distribution that the convolution
+    moves outside the redshift array is lost.
+
+    :param z: the redshifts, in increasing order
+    :param dndz: the dndz, with any normalization
+    :param sigma_v: the velocity dispersion within the redshift bin in km/s. A
+        negative value raises a ValueError.
+    :returns: the redshifts and the convolved dndz
     """
-    z = np.asarray(z)
-    dndz = np.asarray(dndz)
-    c = 299792.458  # km/s
-
-    if sigma_v < 0.0:
-        raise ValueError("Stretch Parameter (sigma_v) must be positive")
-    if sigma_v == 0.0:
-        return z, dndz
-
-    n = z.shape[0]
-    dz = z[1] - z[0]
-
-    z_mean = np.trapezoid(dndz * z, z)
-    sigma_s = (1 + z_mean) * sigma_v / c
-
-    z_kernel = (np.arange(n) - n // 2) * dz
-    arg = -np.sqrt(2) * np.abs(z_kernel) / sigma_s
-    arg = np.clip(arg, -700, 0)  # avoid overflow
-    kernel = np.exp(arg)
-    kernel /= np.trapezoid(kernel, z)
-
-    dndz_new = fftconvolve(dndz, kernel, mode="same")
-    dndz_new /= np.trapezoid(dndz_new, z)
-
-    return z, dndz_new
+    return _convolve_dndz_fog(
+        z, dndz, sigma_v, lambda x: np.exp(-np.sqrt(2.0) * np.abs(x))
+    )
 
 
 class SourceGalaxySpecZStretch(
@@ -1172,29 +1192,49 @@ class SourceGalaxySpecZStretch(
     they can be updated by the sampler, sacc_tracer is going to be used as a
     prefix for the parameters:
 
-    :ivar sigma_v: the spec-z stretch.
+    :ivar sigma_v: the velocity dispersion within the redshift bin in km/s.
     """
 
-    def __init__(self, sacc_tracer: str, kernel: str = "gaussian") -> None:
-        """Create a SpecZShift object, using the specified tracer name.
+    def __init__(
+        self,
+        sacc_tracer: str,
+        kernel: Literal["gaussian", "lorentzian"] = "gaussian",
+    ) -> None:
+        """Create a SpecZStretch object, using the specified tracer name.
 
         :param sacc_tracer: the name of the tracer in the SACC file. This is used
             as a prefix for its parameters.
-        :param kernel: which kernel to use when convolving the distribution.
+        :param kernel: the kernel of the convolution, see
+            :func:`dndz_stretch_fog_gaussian` and :func:`dndz_stretch_fog_lorentzian`.
+            Any other value raises a ValueError.
         """
-        super().__init__(sacc_tracer)
+        super().__init__(parameter_prefix=sacc_tracer)
 
-        self.sigma_v = register_new_updatable_parameter(
-            default_value=SOURCE_GALAXY_SYSTEMATIC_DEFAULT_SIGMA_V
+        self.sigma_v: float = cast(
+            float,
+            register_new_updatable_parameter(
+                default_value=SOURCE_GALAXY_SYSTEMATIC_DEFAULT_SIGMA_V
+            ),
         )
 
-        if kernel == "lorentzian":
-            self._transform = dndz_stretch_fog_lorentzian
-        else:
-            self._transform = dndz_stretch_fog_gaussian
+        match kernel:
+            case "gaussian":
+                self._transform = dndz_stretch_fog_gaussian
+            case "lorentzian":
+                self._transform = dndz_stretch_fog_lorentzian
+            case _:
+                raise ValueError(f"Unknown Fingers-of-God kernel: {kernel}")
 
-    def apply(self, _: ModelingTools, tracer_arg: _SourceGalaxyArgsT):
-        """Apply a convolution to the spec-z distribution of a source."""
+    def apply(
+        self, tools: ModelingTools, tracer_arg: _SourceGalaxyArgsT
+    ) -> _SourceGalaxyArgsT:
+        """Apply a convolution to the spec-z distribution of a source.
+
+        :param tools: currently unused, but required by interface
+        :param tracer_arg: the original source galaxy tracer arg to which we
+            apply the systematic.
+        :returns: a new source galaxy tracer arg with the systematic applied
+        """
         new_z, new_dndz = self._transform(tracer_arg.z, tracer_arg.dndz, self.sigma_v)
         return replace(tracer_arg, z=new_z, dndz=new_dndz)
 

@@ -52,7 +52,7 @@ class PhotoZShiftandStretch(SourceGalaxyPhotoZShiftandStretch[NumberCountsArgs])
 
 
 class SpecZStretch(SourceGalaxySpecZStretch[NumberCountsArgs]):
-    """Spec-z stretch systematic."""
+    """Spec-z stretch systematic, for the Fingers-of-God effect."""
 
 
 class SelectField(SourceGalaxySelectField[NumberCountsArgs]):
