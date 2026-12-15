@@ -1,24 +1,35 @@
 """CosmoSIS Likelihood Connector.
 
-This module provides the class FirecrownLikelihood, and the hook functions
-for this module to be a CosmoSIS likelihood module.
+This module provides the class FirecrownLikelihood, and the hook functions for this
+module to be a CosmoSIS likelihood module.
 
-Note that the class FirecrownLikelihood does *not* inherit from firecrown's
-likelihood abstract base class; it the implementation of a CosmoSIS module,
-not a specific likelihood.
+Note that the class FirecrownLikelihood does *not* inherit from firecrown's likelihood
+abstract base class; it the implementation of a CosmoSIS module, not a specific
+likelihood.
 """
 
-import cosmosis.datablock
-from cosmosis.datablock import option_section
-from cosmosis.datablock import names as section_names
+import warnings
 
-from firecrown.connector.mapping import mapping_builder, MappingCosmoSIS
-from firecrown.likelihood.gaussfamily import GaussFamily
-from firecrown.likelihood.two_point import TwoPoint
-from firecrown.likelihood.likelihood import load_likelihood, Likelihood, NamedParameters
-from firecrown.ccl_factory import CCLCreationMode
-from firecrown.parameters import ParamsMap, handle_unused_params
-from firecrown.updatable import MissingSamplerParameterError
+import cosmosis.datablock
+from cosmosis.datablock import names as section_names
+from cosmosis.datablock import option_section
+
+from firecrown.connector.mapping import MappingCosmoSIS, mapping_builder
+from firecrown.likelihood import (
+    GaussFamily,
+    Likelihood,
+    NamedParameters,
+    State,
+    TwoPoint,
+    load_likelihood,
+)
+from firecrown.modeling_tools import CCLCreationMode
+from firecrown.updatable import (
+    MissingSamplerParameterError,
+    ParamsMap,
+    UpdatableUsageRecord,
+    handle_unused_params,
+)
 
 
 def extract_section(sample: cosmosis.datablock, section: str) -> NamedParameters:
@@ -26,7 +37,7 @@ def extract_section(sample: cosmosis.datablock, section: str) -> NamedParameters
 
     :param sample: the CosmoSiS datablock to query
     :param section: the name of the section desired
-    :return: a dictionary of the parameters in the section
+    :returns: a dictionary of the parameters in the section
     """
     if not sample.has_section(section):
         raise RuntimeError(f"Datablock section `{section}' does not exist.")
@@ -37,10 +48,9 @@ def extract_section(sample: cosmosis.datablock, section: str) -> NamedParameters
 class FirecrownLikelihood:
     """CosmoSIS likelihood module for calculating a Firecrown likelihood.
 
-    In this simplest implementation, we have only a single module. This module
-    is responsible for calling CCL to perform theory calculations, based on the
-    output of CAMB, and also for calculating the data likelihood based on this
-    theory.
+    In this simplest implementation, we have only a single module. This module is
+    responsible for calling CCL to perform theory calculations, based on the output of
+    CAMB, and also for calculating the data likelihood based on this theory.
     """
 
     def __init__(self, config: cosmosis.datablock) -> None:
@@ -72,15 +82,14 @@ class FirecrownLikelihood:
             print(f"The Firecrown likelihood needs a required parameter: {err}")
             print("*" * 30)
             raise
-        # We have to do some extra type-fiddling here because mapping_builder
-        # has a declared return type of the base class.
+        # We have to do some extra type-fiddling here because mapping_builder has a
+        # declared return type of the base class.
         new_mapping = mapping_builder(input_style="CosmoSIS")
         assert isinstance(new_mapping, MappingCosmoSIS)
         self.map = new_mapping
 
-        # If sampling_sections  is empty, but we have required parameters, then
-        # we have a configuration problem, and ParamsMap can never be built
-        # correctly.
+        # If sampling_sections  is empty, but we have required parameters, then we have
+        # a configuration problem, and ParamsMap can never be built correctly.
         if len(self.sampling_sections) == 0:
             required_parameters = (
                 self.likelihood.required_parameters() + self.tools.required_parameters()
@@ -99,10 +108,9 @@ class FirecrownLikelihood:
                     f"likelihood configuration."
                 )
                 raise RuntimeError(msg)
-        # If we are using CCL to calculate our cosmology, then CosmoSIS should
-        # not also be configured to have its CAMB module calculate the cosmology.
-        # The DEFAULT mode is the only one that uses the CAMB module to calculate
-        # the cosmology.
+        # If we are using CCL to calculate our cosmology, then CosmoSIS should not also
+        # be configured to have its CAMB module calculate the cosmology. The DEFAULT
+        # mode is the only one that uses the CAMB module to calculate the cosmology.
         if self.tools.ccl_factory.creation_mode != CCLCreationMode.DEFAULT:
             if config.has_section("camb") and (
                 not self.tools.ccl_factory.allow_multiple_camb_instances
@@ -117,12 +125,17 @@ class FirecrownLikelihood:
         """This is the method called for each sample generated by the sampler.
 
         :param sample: the sample generated by the sampler
-        :return: 0
+        :returns: 0
         """
-        cosmological_params: NamedParameters = extract_section(
-            sample, "cosmological_parameters"
+        use_cosmosis_cosmology = (
+            self.tools.ccl_factory.creation_mode == CCLCreationMode.DEFAULT
         )
-        self.map.set_params_from_cosmosis(cosmological_params)
+
+        if use_cosmosis_cosmology:
+            cosmological_params: NamedParameters = extract_section(
+                sample, "cosmological_parameters"
+            )
+            self.map.set_params_from_cosmosis(cosmological_params)
 
         # TODO: Future development will need to capture elements that get put into the
         # datablock. This probably will be in a different "physics module" and not in
@@ -132,27 +145,44 @@ class FirecrownLikelihood:
         firecrown_params = calculate_firecrown_params(
             self.sampling_sections, self.firecrown_module_name, sample
         )
-        firecrown_params = ParamsMap(firecrown_params.params | self.map.asdict())
+        if use_cosmosis_cosmology:
+            firecrown_params = ParamsMap(firecrown_params.params | self.map.asdict())
+        else:
+            firecrown_params = ParamsMap(firecrown_params.params)
         firecrown_params.use_lower_case_keys(True)
-        self.update_likelihood_and_tools(firecrown_params)
+        updated_records = self.update_likelihood_and_tools(firecrown_params)
 
-        if self.tools.ccl_factory.creation_mode == CCLCreationMode.DEFAULT:
+        if use_cosmosis_cosmology:
             # Cosmology will be read from datablock
             self.tools.prepare(calculator_args=self.map.calculate_ccl_args(sample))
         else:
-            # Cosmology will be generated by CCL. We want to be sure that CosmoSIS
-            # has not also been configured to use CAMB.
+            # Cosmology will be generated by CCL. We want to be sure that CosmoSIS has
+            # not also been configured to use CAMB.
             self.tools.prepare()
 
         handle_unused_params(
             params=firecrown_params,
+            updated_records=updated_records,
             raise_on_unused=self.likelihood.raise_on_unused_parameter,
         )
-        loglike = self.likelihood.compute_loglike_for_sampling(self.tools)
+
+        # We need to clean up and reset the likelihood and tools if an exception occurs
+        # during log-likelihood computation. CosmoSIS will then return -inf.
+        try:
+            firecrown_like = self.likelihood.compute_loglike_for_sampling(self.tools)
+        except Exception:
+            warnings.warn(
+                "Exception during log-likelihood evaluation for CosmoSIS; "
+                "resetting state and re-raising for CosmoSIS handling.",
+                RuntimeWarning,
+            )
+            self.likelihood.reset()
+            self.tools.reset()
+            raise
 
         derived_params_collection = self.likelihood.get_derived_parameters()
         assert derived_params_collection is not None
-        sample.put_double(section_names.likelihoods, "firecrown_like", loglike)
+        sample.put_double(section_names.likelihoods, "firecrown_like", firecrown_like)
         for section, name, val in derived_params_collection:
             sample.put(section, name, val)
 
@@ -170,15 +200,19 @@ class FirecrownLikelihood:
     def special_gauss_family_handling(self, sample: cosmosis.datablock) -> None:
         """Special handling for the GaussFamily likelihood.
 
-        We need to save concatenated data vector and inverse covariance to
-        enable support for the CosmoSIS Fisher sampler. This can only work
-        for likelihoods that have these quantities. Currently, this is only
-        GaussFamily.
+        We need to save concatenated data vector and inverse covariance to enable
+        support for the CosmoSIS Fisher sampler. This can only work for likelihoods
+        that have these quantities. Currently, this is only GaussFamily.
 
         :param sample: the sample generated by the sampler
-        :return: None
+        :returns: None
         """
         assert isinstance(self.likelihood, GaussFamily)
+        # Find out whether the likelihood is in a state where we can access the data
+        # vector and inverse covariance. If not, return.
+        if self.likelihood.state != State.COMPUTED:
+            return
+
         sample.put(
             "data_vector",
             "firecrown_theory",
@@ -194,12 +228,10 @@ class FirecrownLikelihood:
             "firecrown_inverse_covariance",
             self.likelihood.inv_cov,
         )
-        # Write out theory and data vectors to the data block the ease
-        # debugging.
-        # TODO: This logic should be moved into the TwoPoint statistic, and
-        # some method in the Statistic base class should be called here. For
-        # statistics other than TwoPoint, the base class implementation should
-        # do nothing.
+        # Write out theory and data vectors to the data block the ease debugging.
+        # TODO: This logic should be moved into the TwoPoint statistic, and some method
+        # in the Statistic base class should be called here. For statistics other than
+        # TwoPoint, the base class implementation should do nothing.
         for gstat in self.likelihood.statistics:
             stat = gstat.statistic
 
@@ -249,15 +281,21 @@ class FirecrownLikelihood:
             stat.get_data_vector(),
         )
 
-    def update_likelihood_and_tools(self, firecrown_params: ParamsMap) -> None:
+    def update_likelihood_and_tools(
+        self, firecrown_params: ParamsMap
+    ) -> list[UpdatableUsageRecord]:
         """Update the likelihood and tools with the new parameters.
 
         :param firecrown_params: the new parameters
-        :return: None
+        :returns: None
         """
         try:
-            self.likelihood.update(firecrown_params)
-            self.tools.update(firecrown_params)
+            updated_records: list[UpdatableUsageRecord] = []
+            self.likelihood.update(firecrown_params, updated_records)
+            self.tools.update(firecrown_params, updated_records)
+
+            return updated_records
+
         except MissingSamplerParameterError as exc:
             msg = form_error_message(self.sampling_sections, exc)
             raise RuntimeError(msg) from exc
@@ -269,7 +307,7 @@ def calculate_firecrown_params(
     """Calculate the ParamsMap for this sample.
 
     :param sample: the sample generated by the sampler
-    :return: a ParamsMap with the firecrown parameters
+    :returns: a ParamsMap with the firecrown parameters
     """
     firecrown_params = ParamsMap()
     for section in sampling_sections:
@@ -282,7 +320,9 @@ def calculate_firecrown_params(
                 f"module {firecrown_module_name}."
             )
 
-        firecrown_params = ParamsMap({**firecrown_params, **section_params.data})
+        firecrown_params = ParamsMap(
+            firecrown_params.params | section_params.to_float_dict()
+        )
 
     firecrown_params.use_lower_case_keys(True)
     return firecrown_params
@@ -293,11 +333,11 @@ def form_error_message(
 ) -> str:
     """Form the error message that will be used to report a missing parameter.
 
-    This error message will also include when that parameter should have been
-    supplied by the sampler.
+    This error message will also include when that parameter should have been supplied
+    by the sampler.
 
     :param exc: the missing parameter error
-    :return: the error message
+    :returns: the error message
     """
     msg = (
         "A required parameter was not found in any of the "
@@ -321,7 +361,7 @@ def setup(config: cosmosis.datablock) -> FirecrownLikelihood:
     The returned object will be passed to the CosmoSIS execute hook.
 
     :param config: the datablock the configuration
-    :return: an instance of class FirecrownLikelihood
+    :returns: an instance of class FirecrownLikelihood
     """
     return FirecrownLikelihood(config)
 
@@ -334,14 +374,15 @@ def execute(sample: cosmosis.datablock, instance: FirecrownLikelihood) -> int:
 
     :param sample: the sample generated by the sampler
     :param instance: the FirecrownLikelihood object
-    :return: the status of the call to the module's execute function
+    :returns: the status of the call to the module's execute function
     """
     return instance.execute(sample)
 
 
-def cleanup(_) -> int:
+def cleanup(instance: FirecrownLikelihood) -> int:
     """Cleanup hook for a CosmoSIS module. This one has nothing to do.
 
-    :return: 0
+    :returns: 0
     """
+    assert isinstance(instance, FirecrownLikelihood)
     return 0

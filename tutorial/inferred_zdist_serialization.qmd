@@ -1,5 +1,6 @@
 ---
 title: "Using Firecrown to Serialize Redshift Distributions"
+subtitle: "Version {{< env FIRECROWN_VERSION >}}"
 format: html
 ---
 
@@ -9,7 +10,7 @@ format: html
 
 In the previous [tutorial](inferred_zdist_generators.qmd), we discussed using the `ZDistLSSTSRD` class in Firecrown to generate redshift distributions for galaxies. In this tutorial, we will cover how to serialize these distributions to disk and read them back in.
 
-While `InferredGalaxyZDist` objects can be serialized, the resulting files are not human-readable because they contain the final redshift distribution.
+While `TomographicBin` objects can be serialized, the resulting files are not human-readable because they contain the final redshift distribution.
 To achieve a human-readable format, we need to serialize the parameters used to generate the distribution.
 
 Firecrown addresses this by introducing the `ZDistLSSTSRDBin` and `ZDistLSSTSRDBinCollection` dataclasses.[^1]
@@ -25,8 +26,7 @@ In this tutorial, we will demonstrate how to serialize and read back these datac
 First, we discuss the `ZDistLSSTSRDBin` dataclass. This class stores the parameters used to generate a single photometric redshift bin.
 The code snippet below demonstrates how to initialize and serialize this dataclass.
 ```{python}
-
-from firecrown.generators.inferred_galaxy_zdist import ZDistLSSTSRDBin, LinearGrid1D
+from firecrown.generators import ZDistLSSTSRDBin, LinearGrid1D
 from firecrown.metadata_types import Galaxies
 from firecrown.utils import base_model_to_yaml
 
@@ -44,7 +44,7 @@ bin0 = ZDistLSSTSRDBin(
 bin0_yaml = base_model_to_yaml(bin0)
 ```
 
-When serilized, the `ZDistLSSTSRDBin` object produces a human-readable YAML file.
+When serialized, the `ZDistLSSTSRDBin` object produces a human-readable YAML file.
 ```{python}
 # | code-fold: true
 import yaml
@@ -62,7 +62,7 @@ Next, we discuss the `ZDistLSSTSRDBinCollection` dataclass.
 This class stores the parameters used to generate all the photometric redshift bins, including the `ZDistLSSTSRD` parameters.
 The code snippet below demonstrates how to initialize and serialize this dataclass.
 ```{python}
-from firecrown.generators.inferred_galaxy_zdist import (
+from firecrown.generators import (
     ZDistLSSTSRDBinCollection,
     Y1_LENS_ALPHA,
     Y1_LENS_BETA,
@@ -116,7 +116,7 @@ assert bin_collection.bins[0].measurements == bin_collection_read.bins[0].measur
 assert bin_collection.bins[0].z == bin_collection_read.bins[0].z
 ```
 
-Calling `generate` on the read object will generate the redshift distribution dataclasses `InferredGalaxyZDist`.
+Calling `generate()` on the read object will generate the redshift distribution dataclasses `TomographicBin`.
 ```{python}
 from pprint import pprint
 
@@ -129,11 +129,11 @@ pprint(zdist)
 
 The LSST SRD provides the parameters used to generate the redshift distributions.
 Firecrown includes dataclass instances `LSST_Y1_LENS_HARMONIC_BIN_COLLECTION` and `LSST_Y1_SOURCE_HARMONIC_BIN_COLLECTION`, which store the parameters for generating redshift distributions for the Y1 lens and source samples, respectively.
-Similar collections, `LSST_Y10_LENS_HARMONIC_BIN_COLLECTION` and `LSST_Y10_SOURCE_HARMONIC_BIN_COLLECTION`, exist for the Y10 samples.
+Similar collections exist for the Y10 samples: `LSST_Y10_LENS_HARMONIC_BIN_COLLECTION` and `LSST_Y10_SOURCE_HARMONIC_BIN_COLLECTION`.
 
 Below is a code snippet demonstrating how to serialize and read back these dataclasses:
 ```{python}
-from firecrown.generators.inferred_galaxy_zdist import (
+from firecrown.generators import (
     LSST_Y1_LENS_HARMONIC_BIN_COLLECTION,
     LSST_Y1_SOURCE_HARMONIC_BIN_COLLECTION,
 )

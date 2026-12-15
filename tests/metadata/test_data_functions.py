@@ -3,18 +3,11 @@ Tests for the module firecrown.data_functions.
 """
 
 import itertools as it
-import pytest
-import numpy as np
+import re
 
-from firecrown.metadata_types import (
-    TwoPointReal,
-    TwoPointHarmonic,
-    InferredGalaxyZDist,
-    Galaxies,
-)
-from firecrown.metadata_types import TwoPointFilterMethod
-from firecrown.metadata_functions import make_all_photoz_bin_combinations
-from firecrown.data_types import TwoPointMeasurement
+import numpy as np
+import pytest
+
 from firecrown.data_functions import (
     TwoPointBinFilter,
     TwoPointBinFilterCollection,
@@ -22,12 +15,21 @@ from firecrown.data_functions import (
     bin_spec_from_metadata,
     make_interval_from_list,
 )
+from firecrown.data_types import TwoPointMeasurement
+from firecrown.metadata_functions import make_all_photoz_bin_combinations
+from firecrown.metadata_types import (
+    Galaxies,
+    TomographicBin,
+    TwoPointFilterMethod,
+    TwoPointHarmonic,
+    TwoPointReal,
+)
 from firecrown.utils import base_model_from_yaml, base_model_to_yaml
 
 
 @pytest.fixture(name="harmonic_bins")
 def fixture_harmonic_bins(
-    all_harmonic_bins: list[InferredGalaxyZDist],
+    all_harmonic_bins: list[TomographicBin],
 ) -> list[TwoPointMeasurement]:
     """Create a list of TwoPointMeasurement with harmonic metadata."""
     all_xy = make_all_photoz_bin_combinations(all_harmonic_bins)
@@ -47,7 +49,7 @@ def fixture_harmonic_bins(
 
 @pytest.fixture(name="harmonic_window_bins")
 def fixture_harmonic_window_bins(
-    all_harmonic_bins: list[InferredGalaxyZDist],
+    all_harmonic_bins: list[TomographicBin],
 ) -> list[TwoPointMeasurement]:
     """Create a list of TwoPointMeasurement with harmonic metadata."""
     all_xy = make_all_photoz_bin_combinations(all_harmonic_bins)
@@ -75,7 +77,7 @@ def fixture_harmonic_window_bins(
 
 @pytest.fixture(name="real_bins")
 def fixture_real_bins(
-    all_real_bins: list[InferredGalaxyZDist],
+    all_real_bins: list[TomographicBin],
 ) -> list[TwoPointMeasurement]:
     """Create a list of TwoPointMeasurement with real metadata."""
     all_xy = make_all_photoz_bin_combinations(all_real_bins)
@@ -109,7 +111,9 @@ ALL_HARMONIC_BINS = list(
         for elem in it.combinations(ALL_HARMONIC_BINS, ncomb)
     ],
 )
-def fixture_harmonic_filter_collection(request) -> TwoPointBinFilterCollection:
+def fixture_harmonic_filter_collection(
+    request: pytest.FixtureRequest,
+) -> TwoPointBinFilterCollection:
     """Create a TwoPointBinFilterCollection with harmonic filters."""
     bin_filters = [
         TwoPointBinFilter.from_args(name_a, m_a, name_b, m_b, 20, 60)
@@ -135,7 +139,9 @@ ALL_REAL_BINS = list(
         for elem in it.combinations(ALL_REAL_BINS, ncomb)
     ],
 )
-def fixture_real_filter_collection(request) -> TwoPointBinFilterCollection:
+def fixture_real_filter_collection(
+    request: pytest.FixtureRequest,
+) -> TwoPointBinFilterCollection:
     """Create a TwoPointBinFilterCollection with real filters."""
     bin_filters = [
         TwoPointBinFilter.from_args(name_a, m_a, name_b, m_b, 0.1, 0.5)
@@ -145,7 +151,7 @@ def fixture_real_filter_collection(request) -> TwoPointBinFilterCollection:
     return TwoPointBinFilterCollection(filters=bin_filters)
 
 
-def test_two_point_bin_filter_construct():
+def test_two_point_bin_filter_construct() -> None:
     bin_spec = [
         TwoPointTracerSpec(name="bin_1", measurement=Galaxies.COUNTS),
         TwoPointTracerSpec(name="bin_2", measurement=Galaxies.SHEAR_E),
@@ -162,7 +168,7 @@ def test_two_point_bin_filter_construct():
     assert bin_filter_from_args.interval == (0.1, 0.5)
 
 
-def test_two_point_bin_filter_construct_auto():
+def test_two_point_bin_filter_construct_auto() -> None:
     bin_spec = [TwoPointTracerSpec(name="bin_1", measurement=Galaxies.COUNTS)]
     bin_filter = TwoPointBinFilter(spec=bin_spec, interval=(0.1, 0.5))
     assert bin_filter.spec == bin_spec
@@ -176,7 +182,7 @@ def test_two_point_bin_filter_construct_auto():
     assert bin_filter_from_args.interval == (0.1, 0.5)
 
 
-def test_two_point_bin_filter_construct_invalid_range():
+def test_two_point_bin_filter_construct_invalid_range() -> None:
     bin_spec = [
         TwoPointTracerSpec(name="bin_1", measurement=Galaxies.COUNTS),
         TwoPointTracerSpec(name="bin_2", measurement=Galaxies.SHEAR_E),
@@ -187,14 +193,14 @@ def test_two_point_bin_filter_construct_invalid_range():
         TwoPointBinFilter(spec=bin_spec, interval=(0.5, 0.1))
 
 
-def test_two_point_bin_filter_construct_empty_spec():
+def test_two_point_bin_filter_construct_empty_spec() -> None:
     with pytest.raises(
         ValueError, match="The bin_spec must contain one or two elements."
     ):
         TwoPointBinFilter(spec=[], interval=(0.1, 0.5))
 
 
-def test_two_point_bin_filter_construct_too_many_spec():
+def test_two_point_bin_filter_construct_too_many_spec() -> None:
     bin_spec = [
         TwoPointTracerSpec(name="bin_1", measurement=Galaxies.COUNTS),
         TwoPointTracerSpec(name="bin_2", measurement=Galaxies.SHEAR_E),
@@ -206,7 +212,7 @@ def test_two_point_bin_filter_construct_too_many_spec():
         TwoPointBinFilter(spec=bin_spec, interval=(0.1, 0.5))
 
 
-def test_two_point_bin_filter_collection_construct():
+def test_two_point_bin_filter_collection_construct() -> None:
     bin_spec = (
         TwoPointTracerSpec(name="bin_1", measurement=Galaxies.COUNTS),
         TwoPointTracerSpec(name="bin_2", measurement=Galaxies.SHEAR_E),
@@ -404,7 +410,7 @@ def test_two_point_harmonic_window_bin_filter_collection_call(
 
 
 def test_two_point_harmonic_bin_filter_collection_call_require(
-    harmonic_bin_1: InferredGalaxyZDist,
+    harmonic_bin_1: TomographicBin,
 ) -> None:
     harmonic_filter_collection_no_empty = TwoPointBinFilterCollection(
         filters=[
@@ -430,7 +436,7 @@ def test_two_point_harmonic_bin_filter_collection_call_require(
 
 
 def test_two_point_harmonic_bin_filter_collection_call_no_empty(
-    harmonic_bin_1: InferredGalaxyZDist,
+    harmonic_bin_1: TomographicBin,
 ) -> None:
     cm = list(harmonic_bin_1.measurements)[0]
     harmonic_filter_collection_no_empty = TwoPointBinFilterCollection(
@@ -459,7 +465,7 @@ def test_two_point_harmonic_bin_filter_collection_call_no_empty(
 
 
 def test_two_point_harmonic_bin_filter_collection_call_empty(
-    harmonic_bin_1: InferredGalaxyZDist,
+    harmonic_bin_1: TomographicBin,
 ) -> None:
     cm = list(harmonic_bin_1.measurements)[0]
     harmonic_filter_collection_no_empty = TwoPointBinFilterCollection(
@@ -518,7 +524,7 @@ def test_two_point_real_bin_filter_collection_call(
 
 
 def test_two_point_real_bin_filter_collection_call_require(
-    real_bin_1: InferredGalaxyZDist,
+    real_bin_1: TomographicBin,
 ) -> None:
     cm = list(real_bin_1.measurements)[0]
     real_filter_collection_no_empty = TwoPointBinFilterCollection(
@@ -543,7 +549,7 @@ def test_two_point_real_bin_filter_collection_call_require(
 
 
 def test_two_point_real_bin_filter_collection_call_no_empty(
-    real_bin_1: InferredGalaxyZDist,
+    real_bin_1: TomographicBin,
 ) -> None:
     cm = list(real_bin_1.measurements)[0]
     real_filter_collection_no_empty = TwoPointBinFilterCollection(
@@ -574,7 +580,7 @@ def test_two_point_real_bin_filter_collection_call_no_empty(
 
 
 def test_two_point_real_bin_filter_collection_call_empty(
-    real_bin_1: InferredGalaxyZDist,
+    real_bin_1: TomographicBin,
 ) -> None:
     cm = list(real_bin_1.measurements)[0]
     real_filter_collection_no_empty = TwoPointBinFilterCollection(
@@ -646,9 +652,40 @@ def test_bin_filter_methods(
     bin_col = TwoPointBinFilterCollection(
         filters=[
             TwoPointBinFilter.from_args_auto(
-                "bin_1", Galaxies.COUNTS, 5, 10, method=method
+                "bin_5_1", Galaxies.COUNTS, 5, 10, method=method
             )
         ]
     )
     assert bin_col.filters[0].method == method
-    assert bin_col.apply_filter_single(harmonic_window_bins[0])
+    assert bin_col.apply_filter_single(harmonic_window_bins[7])
+
+
+def test_raise_with_two_bins_same_name() -> None:
+    # Here we test if make_all_photoz_bin_combinations raises an error when
+    # there are two bins with the same name and measurement.
+    bin1 = TomographicBin(
+        bin_name="bin_1",
+        dndz=np.linspace(0.0, 2.0, 100),
+        z=np.linspace(0.0, 2.0, 100),
+        measurements={Galaxies.COUNTS},
+    )
+    bin2 = TomographicBin(
+        bin_name="bin_2",
+        dndz=np.linspace(0.0, 2.0, 100),
+        z=np.linspace(0.0, 2.0, 100),
+        measurements={Galaxies.COUNTS},
+    )
+    bin3 = TomographicBin(
+        bin_name="bin_3",
+        dndz=np.linspace(0.0, 2.0, 100),
+        z=np.linspace(0.0, 2.0, 100),
+        measurements={Galaxies.COUNTS},
+    )
+    with pytest.raises(
+        ValueError,
+        match=re.escape(
+            "Duplicate inferred galaxy z distribution bin "
+            "names found: ['bin_1', 'bin_2']"
+        ),
+    ):
+        _ = make_all_photoz_bin_combinations([bin1, bin1, bin2, bin2, bin3])

@@ -12,18 +12,21 @@ changes.
 
 """
 
-import os
-import sacc
+from pathlib import Path
 
+import sacc
 from numpy.testing import assert_allclose
 
-from firecrown.updatable import get_default_params_map
 import firecrown.likelihood.weak_lensing as wl
-from firecrown.likelihood.two_point import TwoPoint
-from firecrown.likelihood.gaussian import ConstGaussian
-from firecrown.modeling_tools import ModelingTools
-from firecrown.likelihood.likelihood import Likelihood, NamedParameters
-from firecrown.ccl_factory import CCLFactory, PoweSpecAmplitudeParameter
+from firecrown.likelihood._gaussian import ConstGaussian
+from firecrown.likelihood._likelihood import Likelihood, NamedParameters
+from firecrown.likelihood._two_point import TwoPoint
+from firecrown.modeling_tools import (
+    CCLFactory,
+    ModelingTools,
+    PoweSpecAmplitudeParameter,
+)
+from firecrown.updatable import get_default_params_map
 
 
 def build_likelihood(
@@ -44,8 +47,8 @@ def build_likelihood(
         sacc_data_type="galaxy_shear_cl_ee",
     )
     lens0_src2 = TwoPoint(
-        source0=lens0,
-        source1=src2,
+        source0=src2,
+        source1=lens0,
         sacc_data_type="galaxy_shearDensity_cl_e",
     )
     lens0_lens0 = TwoPoint(
@@ -64,7 +67,7 @@ def build_likelihood(
     return likelihood, modeling_tools
 
 
-SACC_FILE = f"{os.environ.get('FIRECROWN_DIR')}/tests/bug_398.sacc.gz"
+SACC_FILE = str(Path(__file__).parent / "bug_398.sacc.gz")
 
 SRC2_SRC2_CL_VANILLA_LCDM = [
     1.6996796409559522e-08,
@@ -181,8 +184,8 @@ def test_eval_cl_window_lens0_src2() -> None:
     lens0 = wl.WeakLensing(sacc_tracer="lens0")
 
     lens0_src2 = TwoPoint(
-        source0=lens0,
-        source1=src2,
+        source0=src2,
+        source1=lens0,
         sacc_data_type="galaxy_shearDensity_cl_e",
     )
 

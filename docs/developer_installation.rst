@@ -60,37 +60,81 @@ Because the CI system is typically using the newest environment available, devel
 
     # conda env update, when run as suggested, is able to create a new environment, as
     # well as updating an existing environment.
-    conda env update -f firecrown/environment.yml
+    conda env create --name firecrown_developer --file firecrown/environment.yml
     conda activate firecrown_developer
-    # We define two environment variables that will be defined whenever you activate
-    # the conda environment.
-    conda env config vars set CSL_DIR=${CONDA_PREFIX}/cosmosis-standard-library FIRECROWN_DIR=${PWD}/firecrown
-    # The command above does not immediately defined the environment variables.
-    # They are made available on every fresh activation of the environment.
+    # CSL_DIR is defined whenever you activate the conda environment.
+    # CosmoSIS configuration files use it to find the CSL.
+    conda env config vars set CSL_DIR=${CONDA_PREFIX}/cosmosis-standard-library
+    # The variable is defined from the next activation of the environment on.
     # So we have to deactivate and then reactivate...
     conda deactivate
     conda activate firecrown_developer
     # Now we can finish building the CosmoSIS Standard Library.
     source ${CONDA_PREFIX}/bin/cosmosis-configure
     # We want to put the CSL into the same directory as conda environment upon which it depends
-    cd ${CONDA_PREFIX}
+    pushd ${CONDA_PREFIX}
     cosmosis-build-standard-library
+    popd
     # Now change directory into the firecrown repository
-    cd ${FIRECROWN_DIR}
+    cd firecrown
     # And finally make an editable (developer) installation of firecrown into the conda environment
     python -m pip install --no-deps --editable ${PWD}
+
+Worktrunk worktrees
+===================
+
+`Worktrunk <https://worktrunk.dev>`__ is a command-line tool for managing Git worktrees.
+It provides a convenient interface for creating, switching between, and removing worktrees, making it easier to work on multiple branches or tasks in parallel without repeatedly changing the state of a single working directory.
+In Firecrown, using Worktrunk is optional; the workflow described below can also be carried out using standard Git commands.
+
+New worktrees created with ``wt switch`` run ``tools/create-worktree-environment`` as a blocking pre-start hook.
+It installs the branch-local Python 3.14 lockfile into ``.conda-env``, configures ``CSL_DIR`` for that environment, builds the CosmoSIS Standard Library, and installs Firecrown in editable mode.
+This requires ``conda``, ``conda-lock``, and ``git``; the lockfile currently supports ``linux-64`` and ``osx-arm64``.
+
+To use the worktree environment without activating it, run commands with ``conda run --prefix .conda-env COMMAND``.
+Alternatively, activate it using ``conda activate ./.conda-env`` from the worktree root.
+The setup script can also be rerun from another directory after an interrupted setup or a lockfile change.
+Worktrunk does not rerun ``pre-start`` when switching to an existing worktree.
+To repair an existing worktree, update its checkout to include the revised hook and run ``./tools/create-worktree-environment`` there explicitly.
+
+Checking dependency declarations and lock compatibility
+=======================================================
+
+Run ``conda run --prefix .conda-env make deps-check`` to check generated dependency declarations, direct lock compatibility, and validated-constraint reproducibility without writing files or solving an environment.
+The checker requires ``packaging`` and access to conda's Python library; ``conda run`` supplies ``CONDA_PYTHON_EXE`` when conda is installed outside the developer environment.
+It covers Python 3.12, 3.13, and 3.14 on ``linux-64`` and ``osx-arm64``, requiring each lock's interpreter to match its supported Python line.
+All routed runtime, workaround, and development requirements apply to each environment.
+Conda-enabled entries use their conda identities and conda version semantics; entries with ``conda: false`` use their pip identities and PEP 440 semantics.
+Pip distribution names are normalized, and committed prereleases are eligible when their PEP 440 bounds permit them.
+Requirements disabled for both managers have no locked selection to check.
+
+Missing environments, missing direct packages, or incompatible versions fail with the affected environment and requirement.
+Validated constraints must match regeneration from the committed conda selections. Compatible older selections pass even when historical lock input hashes or the validated-pin environment digest differ; neither newest versions nor a fresh solve are required. A derived range does not assert that every version within it was runtime-tested.
+This establishes direct lock compatibility, not environment rebuildability or Firecrown runtime compatibility.
+Conda-lock remains responsible for transitive solving, and runtime tests remain separate.
+
+Pull request CI runs this consistency check for every PR, independent of
+canary routing. The production routing decision examines the PR diff and
+conservatively includes dependency declarations, Python/project requirements,
+locks, generators, build/check entry points, and GitHub configuration. An
+irrelevant change produces an explained skip; a routing error fails visibly.
+A consistency failure remains mandatory, and the canary admission report
+explains why the fresh rebuild did not run. The rebuild is advisory: authors
+investigate failures, and reviewers accept unresolved canary risk before merge.
+The workflow does not establish that the repository's GitHub required-check
+settings include the consistency gate; those settings are managed separately.
 
 Setting your environment for development
 ========================================
 
 Each time you want to do development in a new shell session you need to activate the conda environment.
 
-When you activate the conda environment, you can use the environment variable you defined when creating the environment to find your Firecrown directory:
+Then change into your clone of the Firecrown repository:
 
 .. code:: bash
 
     conda activate firecrown_developer
-    cd ${FIRECROWN_DIR}
+    cd /path/to/firecrown
 
 The tests can be run with :bash:`pytest`:
 
@@ -98,8 +142,8 @@ The tests can be run with :bash:`pytest`:
 
     python -m pytest -vv
 
-Examples can be run by `cd`-ing into the specific examples directory and following the instructions in the local README file.
-You can also consult `firecrown/.github/workflows/ci.yml`, which contains the full list of examples and tests run by the CI system.
+The examples are generated by the :bash:`firecrown examples` command; run it without arguments to list them.
+The tests that generate every example and run it with each supported framework are marked ``example`` and can be run with :bash:`make test-example`.
 
 Before committing code
 ======================
@@ -111,19 +155,18 @@ All of these are used as part of the CI system as part of the checking of all pu
 .. code:: bash
 
     # We are using black to keep consistent formatting across all python source files.
-    black firecrown examples tests
+    black firecrown tests
 
     # We are using flake8 to help verify PEP8 compliance.
-    flake8 firecrown examples tests
+    flake8 firecrown tests
 
     # We are using pylint to enforce a variety of rules.
     # Different directories require some different rules.
     pylint firecrown
-    pylint --rcfile firecrown/models/pylintrc firecrown/models
     pylint --rcfile tests/pylintrc tests
 
     # We are using type hints and mypy to help catch type-related errors.
-    mypy -p firecrown -p examples -p tests
+    mypy -p firecrown -p tests
 
 Keeping your conda environment up-to-date
 =========================================
@@ -152,12 +195,11 @@ Please also file an issue in the GitHub issue tracker describing the failure.
     # with pip (rather than with conda).
     python -m pip install --upgrade --no-deps autoclasstoc cobaya pygobject-stubs
     # Rebuild the CSL
-    cd ${CSL_DIR}
+    pushd ${CSL_DIR}
     # Optionally, you may want to update to the newest version of the CSL
     # To do so, use the following:
     #      git pull
     source ${CONDA_PREFIX}/bin/cosmosis-configure
     make
     # Move back to the firecrown repository
-    cd ${FIRECROWN_DIR}
-
+    popd

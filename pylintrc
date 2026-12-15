@@ -7,10 +7,13 @@ jobs=0
 
 # Minimum Python version to use for version dependent checks. Will default to
 # the version used to run pylint.
-py-version=3.10
+py-version=3.12
 
 # Discover python modules and packages in the file system subtree.
 recursive=yes
+
+# List of packages with C extensions.
+extension-pkg-allow-list=gi._gi
 
 [MESSAGES CONTROL]
 
@@ -55,7 +58,7 @@ max-positional-arguments=8
 max-args=13
 
 # Maximum number of attributes for a class (see R0902).
-max-attributes=14
+max-attributes=15
 
 [STRING]
 
@@ -71,7 +74,7 @@ ignore-none=false
 
 # List of members which are set dynamically and missed by pylint inference system,
 # and so shouldn't trigger E1101 when accessed.
-generated-members=GObject.ParamFlags.*
+generated-members=GObject.ParamFlags.*, Ncm.*, Nc.*
 
 [FORMAT]
 

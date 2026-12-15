@@ -7,7 +7,7 @@ jobs=0
 
 # Minimum Python version to use for version dependent checks. Will default to
 # the version used to run pylint.
-py-version=3.10
+py-version=3.11
 
 # Discover python modules and packages in the file system subtree.
 recursive=yes
@@ -19,7 +19,9 @@ recursive=yes
 # multiple time (only on the command line, not in the configuration file where
 # it should appear only once). See also the "--disable" option for examples.
 enable=c-extension-no-member
-disable=duplicate-code
+# Disable redefined-outer-name for test files - pytest fixtures intentionally
+# shadow fixture definitions, which is idiomatic pytest code
+disable=duplicate-code,redefined-outer-name
 
 [MISCELLANEOUS]
 

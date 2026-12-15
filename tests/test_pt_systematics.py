@@ -5,26 +5,30 @@ Weak Lensing and Number Counts.
 
 import os
 
-import pytest
-
 import numpy as np
 import numpy.typing as npt
 import pyccl as ccl
 import pyccl.nl_pt as pt
+import pytest
 import sacc
 
-from firecrown.updatable import get_default_params_map
-import firecrown.likelihood.weak_lensing as wl
 import firecrown.likelihood.number_counts as nc
+import firecrown.likelihood.number_counts._args as nc_args
+import firecrown.likelihood.number_counts._systematics as nc_sys
+import firecrown.likelihood.weak_lensing as wl
 import firecrown.metadata_types as mdt
-from firecrown.likelihood.two_point import (
-    TwoPoint,
+import firecrown.updatable as fcp
+from firecrown.likelihood._gaussian import ConstGaussian
+from firecrown.likelihood._two_point import (
     TracerNames,
+    TwoPoint,
 )
-from firecrown.likelihood.gaussian import ConstGaussian
-from firecrown.modeling_tools import ModelingTools
-from firecrown.ccl_factory import CCLFactory, PoweSpecAmplitudeParameter
-import firecrown.parameters as fcp
+from firecrown.modeling_tools import (
+    CCLFactory,
+    ModelingTools,
+    PoweSpecAmplitudeParameter,
+)
+from firecrown.updatable import get_default_params_map
 
 
 @pytest.fixture(name="weak_lensing_source")
@@ -36,9 +40,9 @@ def fixture_weak_lensing_source() -> wl.WeakLensing:
 
 @pytest.fixture(name="number_counts_source")
 def fixture_number_counts_source() -> nc.NumberCounts:
-    pzshift = nc.PhotoZShift(sacc_tracer="lens0")
-    magnification = nc.ConstantMagnificationBiasSystematic(sacc_tracer="lens0")
-    nl_bias = nc.PTNonLinearBiasSystematic(sacc_tracer="lens0")
+    pzshift = nc_sys.PhotoZShift(sacc_tracer="lens0")
+    magnification = nc_sys.ConstantMagnificationBiasSystematic(sacc_tracer="lens0")
+    nl_bias = nc_sys.PTNonLinearBiasSystematic(sacc_tracer="lens0")
     return nc.NumberCounts(
         sacc_tracer="lens0", has_rsd=True, systematics=[pzshift, magnification, nl_bias]
     )
@@ -48,14 +52,15 @@ def fixture_number_counts_source() -> nc.NumberCounts:
 def fixture_sacc_data() -> sacc.Sacc:
     # Load sacc file
     # This shouldn't be necessary, since we only use the n(z) from the sacc file
-    saccfile = os.path.join(
-        os.path.split(__file__)[0],
-        "../examples/des_y1_3x2pt/sacc_data.fits",
-    )
+    saccfile = os.path.join(os.path.split(__file__)[0], "legacy_sacc_data.fits")
     return sacc.Sacc.load_fits(saccfile)
 
 
-def test_pt_systematics(weak_lensing_source, number_counts_source, sacc_data):
+def test_pt_systematics(
+    weak_lensing_source: wl.WeakLensing,
+    number_counts_source: nc.NumberCounts,
+    sacc_data: sacc.Sacc,
+) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.
@@ -65,7 +70,7 @@ def test_pt_systematics(weak_lensing_source, number_counts_source, sacc_data):
     stats = [
         TwoPoint("galaxy_shear_xi_plus", weak_lensing_source, weak_lensing_source),
         TwoPoint("galaxy_shear_xi_minus", weak_lensing_source, weak_lensing_source),
-        TwoPoint("galaxy_shearDensity_xi_t", number_counts_source, weak_lensing_source),
+        TwoPoint("galaxy_shearDensity_xi_t", weak_lensing_source, number_counts_source),
         TwoPoint("galaxy_density_xi", number_counts_source, number_counts_source),
     ]
 
@@ -180,9 +185,9 @@ def test_pt_systematics(weak_lensing_source, number_counts_source, sacc_data):
     # print(list(likelihood.statistics[2].cells.keys()))
     s2 = likelihood.statistics[2].statistic
     assert isinstance(s2, TwoPoint)
-    cells_gG = s2.cells[TracerNames("galaxies", "shear")]
-    cells_gI = s2.cells[TracerNames("galaxies", "intrinsic_pt")]
-    cells_mI = s2.cells[TracerNames("magnification+rsd", "intrinsic_pt")]
+    cells_gG = s2.cells[TracerNames("shear", "galaxies")]
+    cells_gI = s2.cells[TracerNames("intrinsic_pt", "galaxies")]
+    cells_mI = s2.cells[TracerNames("intrinsic_pt", "magnification+rsd")]
 
     # print(list(likelihood.statistics[3].cells.keys()))
     s3 = likelihood.statistics[3].statistic
@@ -252,7 +257,7 @@ def test_pt_systematics(weak_lensing_source, number_counts_source, sacc_data):
     assert np.allclose(cl_gg_theory, cells_gg_total, atol=0, rtol=1e-7)
 
 
-def test_pt_mixed_systematics(sacc_data):
+def test_pt_mixed_systematics(sacc_data: sacc.Sacc) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.
@@ -262,14 +267,14 @@ def test_pt_mixed_systematics(sacc_data):
     ia_systematic = wl.TattAlignmentSystematic(include_z_dependence=True)
     wl_source = wl.WeakLensing(sacc_tracer="src0", systematics=[ia_systematic])
 
-    magnification = nc.ConstantMagnificationBiasSystematic(sacc_tracer="lens0")
+    magnification = nc_sys.ConstantMagnificationBiasSystematic(sacc_tracer="lens0")
     nc_source = nc.NumberCounts(
         sacc_tracer="lens0", has_rsd=True, systematics=[magnification]
     )
 
     stat = TwoPoint(
-        source0=nc_source,
-        source1=wl_source,
+        source0=wl_source,
+        source1=nc_source,
         sacc_data_type="galaxy_shearDensity_xi_t",
     )
 
@@ -355,8 +360,8 @@ def test_pt_mixed_systematics(sacc_data):
     ells = s0.ells_for_xi
 
     # print(list(likelihood.statistics[2].cells.keys()))
-    cells_gG = s0.cells[TracerNames("galaxies+magnification+rsd", "shear")]
-    cells_gI = s0.cells[TracerNames("galaxies+magnification+rsd", "intrinsic_pt")]
+    cells_gG = s0.cells[TracerNames("shear", "galaxies+magnification+rsd")]
+    cells_gI = s0.cells[TracerNames("intrinsic_pt", "galaxies+magnification+rsd")]
     # pylint: enable=no-member
 
     # Code that computes effect from IA using that Pk2D object
@@ -384,7 +389,7 @@ def test_pt_mixed_systematics(sacc_data):
     assert np.allclose(cl_gI, cells_gI, atol=0, rtol=1e-7)
 
 
-def test_pt_mixed_systematics_zdep(sacc_data):
+def test_pt_mixed_systematics_zdep(sacc_data: sacc.Sacc) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.
@@ -394,14 +399,14 @@ def test_pt_mixed_systematics_zdep(sacc_data):
     ia_systematic = wl.TattAlignmentSystematic(include_z_dependence=True)
     wl_source = wl.WeakLensing(sacc_tracer="src0", systematics=[ia_systematic])
 
-    magnification = nc.ConstantMagnificationBiasSystematic(sacc_tracer="lens0")
+    magnification = nc_sys.ConstantMagnificationBiasSystematic(sacc_tracer="lens0")
     nc_source = nc.NumberCounts(
         sacc_tracer="lens0", has_rsd=True, systematics=[magnification]
     )
 
     stat = TwoPoint(
-        source0=nc_source,
-        source1=wl_source,
+        source0=wl_source,
+        source1=nc_source,
         sacc_data_type="galaxy_shearDensity_xi_t",
     )
 
@@ -495,8 +500,8 @@ def test_pt_mixed_systematics_zdep(sacc_data):
     ells = s0.ells_for_xi
 
     # print(list(likelihood.statistics[2].cells.keys()))
-    cells_gG = s0.cells[TracerNames("galaxies+magnification+rsd", "shear")]
-    cells_gI = s0.cells[TracerNames("galaxies+magnification+rsd", "intrinsic_pt")]
+    cells_gG = s0.cells[TracerNames("shear", "galaxies+magnification+rsd")]
+    cells_gI = s0.cells[TracerNames("intrinsic_pt", "galaxies+magnification+rsd")]
     # pylint: enable=no-member
 
     # Code that computes effect from IA using that Pk2D object
@@ -524,7 +529,11 @@ def test_pt_mixed_systematics_zdep(sacc_data):
     assert np.allclose(cl_gI, cells_gI, atol=0, rtol=1e-7)
 
 
-def test_pt_systematics_zdep(weak_lensing_source, number_counts_source, sacc_data):
+def test_pt_systematics_zdep(
+    weak_lensing_source: wl.WeakLensing,
+    number_counts_source: nc.NumberCounts,
+    sacc_data: sacc.Sacc,
+) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.
@@ -534,7 +543,7 @@ def test_pt_systematics_zdep(weak_lensing_source, number_counts_source, sacc_dat
     stats = [
         TwoPoint("galaxy_shear_xi_plus", weak_lensing_source, weak_lensing_source),
         TwoPoint("galaxy_shear_xi_minus", weak_lensing_source, weak_lensing_source),
-        TwoPoint("galaxy_shearDensity_xi_t", number_counts_source, weak_lensing_source),
+        TwoPoint("galaxy_shearDensity_xi_t", weak_lensing_source, number_counts_source),
         TwoPoint("galaxy_density_xi", number_counts_source, number_counts_source),
     ]
 
@@ -657,9 +666,9 @@ def test_pt_systematics_zdep(weak_lensing_source, number_counts_source, sacc_dat
     # print(list(likelihood.statistics[2].cells.keys()))
     s2 = likelihood.statistics[2].statistic
     assert isinstance(s2, TwoPoint)
-    cells_gG = s2.cells[TracerNames("galaxies", "shear")]
-    cells_gI = s2.cells[TracerNames("galaxies", "intrinsic_pt")]
-    cells_mI = s2.cells[TracerNames("magnification+rsd", "intrinsic_pt")]
+    cells_gG = s2.cells[TracerNames("shear", "galaxies")]
+    cells_gI = s2.cells[TracerNames("intrinsic_pt", "galaxies")]
+    cells_mI = s2.cells[TracerNames("intrinsic_pt", "magnification+rsd")]
 
     # print(list(likelihood.statistics[3].cells.keys()))
     s3 = likelihood.statistics[3].statistic
@@ -729,9 +738,11 @@ def test_pt_systematics_zdep(weak_lensing_source, number_counts_source, sacc_dat
     assert np.allclose(cl_gg_theory, cells_gg_total, atol=0, rtol=1e-7)
 
 
-def test_linear_bias_systematic(tools_with_vanilla_cosmology: ModelingTools):
-    a = nc.LinearBiasSystematic("xxx")
-    assert isinstance(a, nc.LinearBiasSystematic)
+def test_linear_bias_systematic(
+    tools_with_vanilla_cosmology: ModelingTools,
+) -> None:
+    a = nc_sys.LinearBiasSystematic("xxx")
+    assert isinstance(a, nc_sys.LinearBiasSystematic)
     assert a.parameter_prefix == "xxx"
     assert a.alphag is None
     assert a.alphaz is None
@@ -743,7 +754,7 @@ def test_linear_bias_systematic(tools_with_vanilla_cosmology: ModelingTools):
     assert a.alphaz == 2.0
     assert a.z_piv == 1.5
 
-    orig_nca = nc.NumberCountsArgs(
+    orig_nca = nc_args.NumberCountsArgs(
         z=np.array([0.5, 1.0]),
         dndz=np.array([5.0, 4.0]),
         bias=np.array([1.0, 1.0]),

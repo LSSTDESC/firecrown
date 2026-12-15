@@ -5,22 +5,21 @@ Weak Lensing.
 
 import os
 
-import pytest
-
 import numpy as np
 import pyccl as ccl
+import pytest
 import sacc
 
-from firecrown.updatable import get_default_params_map
 import firecrown.likelihood.weak_lensing as wl
 import firecrown.metadata_types as mdt
-from firecrown.likelihood.two_point import (
-    TwoPoint,
+from firecrown.likelihood._gaussian import ConstGaussian
+from firecrown.likelihood._two_point import (
     TracerNames,
+    TwoPoint,
 )
-from firecrown.likelihood.gaussian import ConstGaussian
-from firecrown.modeling_tools import ModelingTools
-from firecrown.ccl_factory import CCLFactory
+from firecrown.likelihood.factories import load_sacc_data
+from firecrown.modeling_tools import CCLFactory, ModelingTools
+from firecrown.updatable import get_default_params_map
 
 
 @pytest.fixture(name="weak_lensing_source")
@@ -36,12 +35,15 @@ def fixture_sacc_data() -> sacc.Sacc:
     # This shouldn't be necessary, since we only use the n(z) from the sacc file
     saccfile = os.path.join(
         os.path.split(__file__)[0],
-        "../examples/des_y1_3x2pt/sacc_data.fits",
+        "../tests/sacc_data.hdf5",
     )
-    return sacc.Sacc.load_fits(saccfile)
+    return load_sacc_data(saccfile)
 
 
-def test_hm_systematics(weak_lensing_source, sacc_data):
+@pytest.mark.slow
+def test_hm_systematics(
+    weak_lensing_source: wl.WeakLensing, sacc_data: sacc.Sacc
+) -> None:
     # The following disabling of pylint warnings are TEMPORARY. Disabling warnings is
     # generally not a good practice. In this case, the warnings are indicating that this
     # test is too complicated.

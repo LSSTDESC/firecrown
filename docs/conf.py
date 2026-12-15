@@ -9,7 +9,12 @@
 project = "Firecrown"
 copyright = "2025, LSST DESC Firecrown Contributors"
 author = "LSST DESC Firecrown Contributors"
-release = "1.12.0a0"
+
+import importlib.metadata
+
+__version__ = importlib.metadata.version("firecrown")
+release = __version__
+version = release
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

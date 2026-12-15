@@ -1,32 +1,19 @@
-"""Provides GaussFamily concrete types."""
+"""Backward compatibility shim for firecrown.likelihood.gaussian.
 
-from __future__ import annotations
-import numpy as np
+This module re-exports :class:`ConstGaussian` from its current location
+(:mod:`firecrown.likelihood._gaussian`) to preserve compatibility with code
+that imports from the old ``firecrown.likelihood.gaussian`` path.
+"""
 
-from firecrown.likelihood.gaussfamily import GaussFamily
-from firecrown.modeling_tools import ModelingTools
+import warnings
 
+from firecrown.likelihood._gaussian import ConstGaussian
 
-class ConstGaussian(GaussFamily):
-    """A Gaussian log-likelihood with a constant covariance matrix."""
+warnings.warn(
+    "firecrown.likelihood.gaussian is deprecated. "
+    "Import ConstGaussian from firecrown.likelihood instead.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
-    def compute_loglike(self, tools: ModelingTools) -> float:
-        """Compute the log-likelihood.
-
-        :params tools: The modeling tools used to compute the likelihood.
-        :return: The log-likelihood.
-        """
-        return -0.5 * self.compute_chisq(tools)
-
-    def make_realization_vector(self) -> np.ndarray:
-        """Create a new (randomized) realization of the model.
-
-        :return: A new realization of the model
-        """
-        theory_vector = self.get_theory_vector()
-        assert self.cholesky is not None
-        new_data_vector = theory_vector + np.dot(
-            self.cholesky, np.random.randn(len(theory_vector))
-        )
-
-        return new_data_vector
+__all__ = ["ConstGaussian"]

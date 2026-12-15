@@ -1,6 +1,158 @@
+[build-system]
+# setuptools-scm 10.3.4 / vcs-versioning 2.6.0 deadlocks in git check-attr
+# on macOS. Keep setuptools-scm below version 10 until an upstream fix is verified.
+requires = ["setuptools", "setuptools-scm<10"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "firecrown"
+authors = [
+    { name = "DESCs Firecrown Developers" },
+]
+description = "DESC Cosmology Likelihood Framework"
+requires-python = ">=3.12"
+license-files = ["LICENSE"]
+dependencies = [
+    "camb<2.0",
+    "clmm",
+    "cobaya",
+    "cosmosis>=3.0",
+    "isitgr",
+    "lsstdesc-crow",
+    "matplotlib",
+    "numcosmo_py>=0.30,<1.0",
+    "numpy>=2.0,<2.4",
+    "pyccl>=2.8.0",
+    "pydantic",
+    "pydantic-core",
+    "pyyaml",
+    "rich",
+    "sacc>=2.4",
+    "scipy>=1.13",
+    "typer",
+    "typing-extensions",
+]
+dynamic = ["version", "readme"]
+
+[tool.setuptools_scm]
+version_scheme = "guess-next-dev"
+local_scheme = "dirty-tag"
+tag_regex = "^(?:v)?(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(a[0-9]+)?)$"
+
+[tool.setuptools_scm.scm.git]
+describe_command = [
+    "git", "describe", "--dirty", "--tags", "--long", "--abbrev=40", "--match",
+    "v*"
+]
+
+[tool.setuptools.dynamic]
+readme = { file = "README.md", content-type = "text/markdown" }
+
+[project.urls]
+Homepage = "https://github.com/LSSTDESC/firecrown"
+Documentation = "https://firecrown.readthedocs.io/en/latest/"
+Tutorials = "https://firecrown.readthedocs.io/en/latest/_static/index.html"
+Cookbook = "https://firecrown.readthedocs.io/en/latest/_static/cookbook/index.html"
+
+[tool.setuptools.packages.find]
+include = ["firecrown*"]
+exclude = ["tests*", "tutorial*", "docs*"]
+
+[project.scripts]
+firecrown = "firecrown.app:app"
+firecrown-link-checker = "firecrown.fctools.link_checker:app"
+
+# Coverage configuration
+[tool.coverage.run]
+branch = true
+parallel = true
+concurrency = ["multiprocessing"]
+source = ["firecrown", "tools"]
+patch = ["subprocess"]
+
 [tool.coverage.report]
 exclude_also = [
    # Don't complain about unreachable code
    '^ +assert_never\(.*?\)$',
    '^ +case _ as unreachable.*:$',
+      # Protocol classes (typing.Protocol / typing_extensions.Protocol)
+   'class .*\bProtocol\):',
 ]
+
+
+# Black configuration - keep existing formatting tool
+[tool.black]
+line-length = 88
+target-version = ['py312']
+
+# Pyright configuration - runs alongside mypy without conflicts
+[tool.pyright]
+# Include all main source directories
+include = ["firecrown", "tests"]
+
+# Exclude common non-source directories
+exclude = [
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.pytest_cache",
+    "**/build",
+    "**/dist",
+    "docs/_build",
+    ".git"
+]
+
+# Python version (should match your target)
+pythonVersion = "3.12"
+
+# Type checking configuration
+typeCheckingMode = "off"  # Can be "off", "basic", or "strict"
+
+# Enable useful warnings
+reportMissingImports = true
+reportMissingTypeStubs = false  # Don't warn about missing stubs for third-party packages
+reportUnusedImport = true
+reportUnusedClass = true
+reportUnusedFunction = true
+reportUnusedVariable = true
+reportDuplicateImport = true
+
+# Scientific computing specific settings
+reportMissingParameterType = false  # NumPy/SciPy often have complex signatures
+reportUnknownParameterType = false  # Allow flexibility with scientific libraries
+reportUnknownMemberType = false     # NumPy arrays have dynamic typing
+
+# Allow flexibility for scientific computing patterns
+reportGeneralTypeIssues = false
+reportOptionalMemberAccess = true
+reportOptionalSubscript = true
+reportPrivateImportUsage = false    # Scientific packages often use private imports
+
+# Disable false positives common in scientific computing
+reportOperatorIssue = false         # PyCC/CCL Pk2D objects support operators despite type annotations
+reportUnknownArgumentType = false   # Scientific libraries often have dynamic argument types
+reportUnknownVariableType = false   # NumPy/SciPy operations create dynamic types
+
+# Performance - don't analyze every possible path
+reportUnnecessaryIsInstance = false
+reportUnnecessaryCast = false
+
+# Mypy configuration
+[tool.mypy]
+ignore_missing_imports = true
+check_untyped_defs = true
+exclude = "build|docs|.venv|venv"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_optional = true
+strict_equality = true
+extra_checks = true
+disallow_subclassing_any = true
+disallow_untyped_decorators = true
+explicit_package_bases = true
+disallow_any_generics = true
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = "firecrown.connector.cobaya.*"
+disallow_subclassing_any = false

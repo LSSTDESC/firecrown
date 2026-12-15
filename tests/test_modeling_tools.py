@@ -2,13 +2,19 @@
 Tests for the module firecrown.modeling_tools
 """
 
-import pytest
+import numpy as np
 import pyccl
+import pytest
+
+from firecrown.ccl_factory import Background, CCLCalculatorArgs
+from firecrown.modeling_tools import (
+    ModelingTools,
+    PowerspectrumModifier,
+)
 from firecrown.updatable import get_default_params_map
-from firecrown.modeling_tools import ModelingTools, PowerspectrumModifier
 
 
-@pytest.fixture(name="dummy_powerspectrum")
+@pytest.fixture(name="dummy_powerspectrum", scope="session")
 def make_dummy_powerspectrum() -> pyccl.Pk2D:
     """Create an empty power spectrum. This is the only type we can create
     without supplying a cosmology."""
@@ -20,7 +26,6 @@ def test_default_constructed_state() -> None:
     # Default constructed state is pretty barren...
     assert tools.ccl_cosmo is None
     assert tools.pt_calculator is None
-    assert tools.cluster_abundance is None
     assert len(tools.powerspectra) == 0
 
 
@@ -28,6 +33,25 @@ def test_default_constructed_no_tools() -> None:
     tools = ModelingTools()
     with pytest.raises(RuntimeError):
         _ = tools.get_pk("nonesuch")
+
+
+@pytest.mark.parametrize(
+    ("deprecated_kwarg", "warning_fragment"),
+    [
+        ("cluster_abundance", "The cluster_abundance parameter of ModelingTools"),
+        (
+            "cluster_deltasigma",
+            "The cluster_deltasigma parameter of ModelingTools",
+        ),
+    ],
+)
+def test_modeling_tools_deprecated_constructor_args_warn(
+    deprecated_kwarg: str, warning_fragment: str
+) -> None:
+    kwargs = {deprecated_kwarg: object()}
+
+    with pytest.warns(DeprecationWarning, match=warning_fragment):
+        ModelingTools(**kwargs)  # type: ignore[arg-type]
 
 
 def test_adding_pk_and_getting(dummy_powerspectrum: pyccl.Pk2D) -> None:
@@ -91,6 +115,21 @@ def test_modeling_tools_get_hm_calculator_without_setting() -> None:
         tools.get_hm_calculator()
 
 
+def test_modeling_tools_get_hm_calculator_with_setting() -> None:
+    """Test get_hm_calculator when hm_calculator is set."""
+    # Create a mock halo model calculator with required parameters
+    mass_function = pyccl.halos.MassFuncTinker10()
+    halo_bias = pyccl.halos.HaloBiasTinker10()
+    hm_calculator = pyccl.halos.HMCalculator(
+        mass_function=mass_function, halo_bias=halo_bias
+    )
+    tools = ModelingTools(hm_calculator=hm_calculator)
+
+    # This should return the hm_calculator successfully
+    result = tools.get_hm_calculator()
+    assert result is hm_calculator
+
+
 def test_modeling_tools_get_cM_relation_without_setting() -> None:
     tools = ModelingTools()
     with pytest.raises(
@@ -99,10 +138,20 @@ def test_modeling_tools_get_cM_relation_without_setting() -> None:
         tools.get_cM_relation()
 
 
+def test_modeling_tools_get_cM_relation_with_setting() -> None:
+    """Test get_cM_relation when cM_relation is set."""
+    cM_relation = "duffy2008"
+    tools = ModelingTools(cM_relation=cM_relation)
+
+    # This should return the cM_relation successfully
+    result = tools.get_cM_relation()
+    assert result == cM_relation
+
+
 class DummyPowerspectrumModifier(PowerspectrumModifier):
     """Dummy power spectrum modifier for testing."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.name = "dummy:dummy"
 
@@ -120,3 +169,157 @@ def test_modeling_tools_add_pk_modifiers() -> None:
 
     assert tools.get_pk("dummy:dummy") is not None
     assert isinstance(tools.get_pk("dummy:dummy"), pyccl.Pk2D)
+
+
+def test_modeling_tools_get_pk_nonlinear_fails() -> None:
+    """Test get_pk raises RuntimeError when CCL fails to compute nonlinear Pk (line 88).
+
+    This test verifies that when ccl_cosmo.get_nonlin_power raises an
+    UnboundLocalError (which happens when using 'calculator' mode without
+    providing an explicit nonlinear Pk), the get_pk method raises a
+    RuntimeError with an informative message.
+    """
+    # Create a cosmology in calculator mode without nonlinear Pk
+    # This will cause get_nonlin_power to raise UnboundLocalError
+    tools = ModelingTools()
+    params = get_default_params_map(tools)
+    tools.update(params)
+    cosmo = pyccl.CosmologyVanillaLCDM()
+
+    z = np.linspace(0.0, 10.0, 200)
+    a = np.flip(1.0 / (1.0 + z))
+    chi = pyccl.comoving_radial_distance(cosmo, a)
+    h_over_h0 = pyccl.h_over_h0(cosmo, a)
+    tools.prepare(
+        calculator_args=CCLCalculatorArgs(
+            background=Background(a=a, chi=chi, h_over_h0=h_over_h0)
+        )
+    )
+
+    # Attempting to get a nonlinear power spectrum should raise RuntimeError
+    with pytest.raises(RuntimeError, match="CCL failed to compute the nonlinear"):
+        tools.get_pk("delta_matter:delta_matter")
+
+
+def test_get_pk_fallback_to_ccl_cosmology() -> None:
+    """Test get_pk falls back to ccl_cosmo.get_nonlin_power.
+
+    When a power spectrum is not in the local table, get_pk should fall back
+    to requesting it from the CCL cosmology object.
+    """
+    tools = ModelingTools()
+    params = get_default_params_map(tools)
+    tools.update(params)
+    tools.prepare()
+
+    # Request a power spectrum that's not in the local table
+    # CCL cosmology should provide 'delta_matter:delta_matter'
+    pk = tools.get_pk("delta_matter:delta_matter")
+    assert pk is not None
+    assert isinstance(pk, pyccl.Pk2D)
+
+
+def test_has_pk_returns_true_for_existing_pk(dummy_powerspectrum: pyccl.Pk2D) -> None:
+    """Test has_pk returns True for existing power spectrum."""
+    tools = ModelingTools()
+    tools.add_pk("test_pk", dummy_powerspectrum)
+    params = get_default_params_map(tools)
+    tools.update(params)
+    tools.prepare()
+
+    assert tools.has_pk("test_pk") is True
+
+
+def test_has_pk_returns_false_for_nonexistent_pk() -> None:
+    """Test has_pk returns False for nonexistent power spectrum.
+
+    When the power spectrum doesn't exist in the local table and CCL raises
+    KeyError, has_pk should catch it and return False.
+    """
+    tools = ModelingTools()
+    params = get_default_params_map(tools)
+    tools.update(params)
+    tools.prepare()
+
+    # Request a power spectrum that CCL doesn't have
+    # This should raise KeyError internally, which has_pk catches
+    assert tools.has_pk("nonexistent:invalid") is False
+
+
+def test_get_ccl_cosmology_success() -> None:
+    """Test get_ccl_cosmology returns cosmology object successfully."""
+    tools = ModelingTools()
+    params = get_default_params_map(tools)
+    tools.update(params)
+    tools.prepare()
+
+    cosmo = tools.get_ccl_cosmology()
+    assert cosmo is not None
+    assert isinstance(cosmo, pyccl.Cosmology)
+    assert cosmo is tools.ccl_cosmo
+
+
+def test_get_pt_calculator_success() -> None:
+    """Test get_pt_calculator returns PT calculator successfully."""
+    # Create a real PT calculator
+    pt_calculator = pyccl.nl_pt.EulerianPTCalculator(
+        with_NC=True,
+        with_IA=False,
+        log10k_min=-4,
+        log10k_max=2,
+        nk_per_decade=20,
+    )
+
+    tools = ModelingTools(pt_calculator=pt_calculator)
+    params = get_default_params_map(tools)
+    tools.update(params)
+
+    # Get the PT calculator before prepare to avoid update_ingredients call
+    result = tools.get_pt_calculator()
+    assert result is not None
+    assert result is pt_calculator
+
+
+def test_reset_method() -> None:
+    """Test _reset method clears ccl_cosmo, powerspectra, and _prepared flag."""
+    tools = ModelingTools()
+    params = get_default_params_map(tools)
+    tools.update(params)
+    tools.prepare()
+
+    # Verify tools are prepared and have data
+    assert tools.ccl_cosmo is not None
+    assert tools._prepared is True  # pylint: disable=protected-access
+
+    # Call _reset
+    tools._reset()  # pylint: disable=protected-access
+
+    # Verify everything is reset
+    assert tools.ccl_cosmo is None
+    assert not tools.powerspectra
+    assert tools._prepared is False  # pylint: disable=protected-access
+
+
+def test_prepare_with_pt_calculator_updates_ingredients() -> None:
+    """Test prepare() calls update_ingredients on pt_calculator when set."""
+    # Create a real PT calculator
+    pt_calculator = pyccl.nl_pt.EulerianPTCalculator(
+        with_NC=True,
+        with_IA=False,
+        log10k_min=-4,
+        log10k_max=2,
+        nk_per_decade=20,
+    )
+
+    tools = ModelingTools(pt_calculator=pt_calculator)
+    params = get_default_params_map(tools)
+    tools.update(params)
+
+    # Before prepare, the PT calculator should exist but not have cosmology set
+    assert tools.pt_calculator is not None
+
+    # Call prepare - this should call update_ingredients on the PT calculator
+    tools.prepare()
+
+    # After prepare, verify the cosmology was set and PT calculator was updated
+    assert tools.ccl_cosmo is not None

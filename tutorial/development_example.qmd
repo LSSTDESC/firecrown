@@ -1,5 +1,6 @@
 ---
 title: "Developing a New Likelihood"
+subtitle: "Version {{< env FIRECROWN_VERSION >}}"
 execute:
   EFL: false
 format: html
@@ -54,19 +55,17 @@ In Firecrown, this means writing a new *likelihood factory function* -- the func
 
 ```{python}
 #| eval: false
-import os.path 
 import firecrown.likelihood.supernova as sn
-from firecrown.likelihood.gaussian import ConstGaussian
-import sacc
+from firecrown.likelihood import ConstGaussian
+from firecrown.likelihood.factories import load_sacc_data
 
-SACC_FILENAME = os.path.expandvars( \
-    "${FIRECROWN_DIR}/examples/srd_sn/srd-y1-converted.sacc" \
-    )
+# Written by: firecrown examples sn_srd sn_srd_example
+SACC_FILENAME = "sn_srd_example/sn_srd.sacc"
 
 def build_likelihood(_):
     snia_stats = sn.Supernova(sacc_tracer="sn_ddf_sample")
     likelihood = ConstGaussian(statistics=[snia_stats])
-    sacc_data = sacc.Sacc.load_fits(SACC_FILENAME)
+    sacc_data = load_sacc_data(SACC_FILENAME)
     likelihood.read(sacc_data)
     # This simple likelihood has no associated ModelingTools
     return likelihood, None

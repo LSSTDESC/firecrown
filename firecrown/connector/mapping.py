@@ -8,23 +8,23 @@ Each supported body of code has its own dedicated class.
 
 import typing
 import warnings
-from typing import Type, final
-from typing_extensions import assert_never
+from typing import final
 
 import cosmosis.datablock
 import numpy as np
 import numpy.typing as npt
 from pyccl import physical_constants as physics
+from typing_extensions import assert_never
 
-from firecrown import parameters
 from firecrown.descriptors import TypeFloat, TypeString
-from firecrown.likelihood.likelihood import NamedParameters
-from firecrown.ccl_factory import (
+from firecrown.likelihood import NamedParameters
+from firecrown.modeling_tools import (
+    Background,
     CCLCalculatorArgs,
     PowerSpec,
-    Background,
     PoweSpecAmplitudeParameter,
 )
+from firecrown.updatable import ParamsMap
 
 
 def build_ccl_background_dict(
@@ -38,7 +38,7 @@ def build_ccl_background_dict(
     :param a: The scale factor array
     :param chi: The comoving distance array
     :param h_over_h0: The Hubble parameter divided by H0
-    :return: the dictionary of background quantities
+    :returns: the dictionary of background quantities
     """
     return {"a": a, "chi": chi, "h_over_h0": h_over_h0}
 
@@ -46,14 +46,14 @@ def build_ccl_background_dict(
 class Mapping:
     """Base class defining the interface for each supported code.
 
-    The interface describes a mapping of cosmological constants from some
-    concrete Boltzmann calculator to the form those constants take in CCL. Each
-    supported Boltzmann calculator must have its own concrete subclass.
+    The interface describes a mapping of cosmological constants from some concrete
+    Boltzmann calculator to the form those constants take in CCL. Each supported
+    Boltzmann calculator must have its own concrete subclass.
 
-    The class attributes are all :mod:`firecrown.connector.descriptors`. This is
-    to control the allowed types for the instance attributes. A descriptor of
-    name 'x' will provide an apparent attribute with name `x` in
-    each object, as well as an entry `_x` in the object's `__dict__`.
+    The class attributes are all :mod:`firecrown.connector.descriptors`. This is to
+    control the allowed types for the instance attributes. A descriptor of name 'x'
+    will provide an apparent attribute with name `x` in each object, as well as an
+    entry `_x` in the object's `__dict__`.
 
     """
 
@@ -91,21 +91,28 @@ class Mapping:
         )
         return []
 
-    def transform_k_h_to_k(self, k_h):
+    def transform_k_h_to_k(
+        self, k_h: npt.NDArray[np.float64]
+    ) -> npt.NDArray[np.float64]:
         """Transform the given k_h (k over h) to k.
 
         :param k_h: the array of wavenumber/h to be transformed
-        :return: the transformed array
+        :returns: the transformed array
         """
         assert k_h is not None  # use assertion to silence pylint warning
         warnings.warn(
             "This method is implementation specific and should only be "
-            "implemented in the appropriat subclasses. This method is going to"
+            "implemented in the appropriate subclasses. This method is going to"
             "be removed in the next major release.",
             category=DeprecationWarning,
         )
+        # We raise the error so that we do not mistakenly return None
+        # rather than a valid numpy array.
+        raise NotImplementedError
 
-    def transform_p_k_h3_to_p_k(self, p_k_h3):
+    def transform_p_k_h3_to_p_k(
+        self, p_k_h3: npt.NDArray[np.float64]
+    ) -> npt.NDArray[np.float64]:
         r"""Transform the given :math:`p_k h^3 \to p_k`.
 
         :param p_k_h3: the array of :math:`p_k h^3` to be transformed
@@ -117,12 +124,17 @@ class Mapping:
             "is going to be removed in the next major release.",
             category=DeprecationWarning,
         )
+        # We raise the error so that we do not mistakenly return None
+        # rather than a valid numpy array.
+        raise NotImplementedError
 
-    def transform_h_to_h_over_h0(self, h):
+    def transform_h_to_h_over_h0(
+        self, h: npt.NDArray[np.float64]
+    ) -> npt.NDArray[np.float64]:
         """Transform distances h to :math:`h/h_0`.
 
         :param h: the array of distances to be transformed
-        :return: the transformed array
+        :returns: the transformed array
         """
         assert h is not None  # use assertion to silence pylint warning
         warnings.warn(
@@ -131,6 +143,9 @@ class Mapping:
             "is going to be removed in the next major release.",
             category=DeprecationWarning,
         )
+        # We raise the error so that we do not mistakenly return None
+        # rather than a valid numpy array.
+        raise NotImplementedError
 
     @final
     def set_params(
@@ -148,7 +163,7 @@ class Mapping:
         w0: float,
         wa: float,
         T_CMB: float,
-    ):
+    ) -> None:
         """Sets the cosmological constants suitable a pyccl.core.CosmologyCalculator.
 
         See the documentation of that class for an explanation of the choices and
@@ -177,7 +192,10 @@ class Mapping:
         self.h = h
 
         if (A_s is not None) == (sigma8 is not None):
-            raise ValueError("Exactly one of A_s and sigma8 must be supplied")
+            raise ValueError(
+                f"Exactly one of A_s and sigma8 must be supplied "
+                f"(A_s={A_s}, sigma8={sigma8})"
+            )
         if sigma8 is None:
             self.A_s = A_s
             self.sigma8 = None
@@ -201,7 +219,7 @@ class Mapping:
         inverse order.
 
         :param z: array of redshifts
-        :return: array of scale factors
+        :returns: array of scale factors
         """
         scale = np.flip(1.0 / (1.0 + z))
         return scale
@@ -212,12 +230,11 @@ class Mapping:
     ) -> npt.NDArray[np.float64]:
         """Converts power spectrum from redshift to scale factor.
 
-        Given an 2d arrays power spectrum ordered by (redshift, mode)
-        return a 2d array with the rows flipped to match the reordering
-        from redshift to scale factor.
+        Given an 2d arrays power spectrum ordered by (redshift, mode) return a 2d array
+        with the rows flipped to match the reordering from redshift to scale factor.
 
         :param p_k: a power spectrum, ordered by (redshift, mode)
-        :return: array of power spectrum, ordered by (scale factor, mode)
+        :returns: array of power spectrum, ordered by (scale factor, mode)
         """
         p_k_out = np.flipud(p_k)
         return p_k_out
@@ -225,7 +242,7 @@ class Mapping:
     def asdict(self) -> dict[str, float]:
         """Return a dictionary containing the cosmological constants.
 
-        :return: the dictionary, containing keys:
+        :returns: the dictionary, containing keys:
 
             - ``Omega_c``: fraction of cold dark matter
             - ``Omega_b``: fraction of baryons
@@ -278,7 +295,7 @@ class Mapping:
     def get_H0(self) -> float:
         """Return the value of H0.
 
-        :return: H0 in km/s/Mpc
+        :returns: H0 in km/s/Mpc
         """
         return self.h * 100.0
 
@@ -291,7 +308,7 @@ class MappingCosmoSIS(Mapping):
     ) -> list[str]:
         """Return the names of the expected cosmological parameters for this mapping.
 
-        :return: a list of the cosmological parameter names
+        :returns: a list of the cosmological parameter names
         """
         match amplitude:
             case PoweSpecAmplitudeParameter.AS:
@@ -318,8 +335,8 @@ class MappingCosmoSIS(Mapping):
     ) -> npt.NDArray[np.float64]:
         """Transform the given k_h (k over h) to k.
 
-        :param k_h: the array of wavenumber/h to be transformeed
-        :return: the transformed array
+        :param k_h: the array of wavenumber/h to be transformed
+        :returns: the transformed array
         """
         return np.array(k_h * self.h, dtype=np.float64)
 
@@ -329,7 +346,7 @@ class MappingCosmoSIS(Mapping):
         r"""Transform the given :math:`p_k h^3 \to p_k`.
 
         :param p_k_h3: the array of :math:`p_k h^3` to be transformed
-        :return: the transformed array
+        :returns: the transformed array
         """
         return np.array(p_k_h3 / (self.h**3), dtype=np.float64)
 
@@ -339,7 +356,7 @@ class MappingCosmoSIS(Mapping):
         """Transform distances h to :math:`h/h_0`.
 
         :param h: the array of distances to be transformed
-        :return: the transformed distances
+        :returns: the transformed distances
         """
         hubble_radius_today = physics.CLIGHT * 1e-5 / self.h
         return np.flip(h) * hubble_radius_today
@@ -355,7 +372,6 @@ class MappingCosmoSIS(Mapping):
         h = cosmosis_params.get_float("h0")
         Omega_b = cosmosis_params.get_float("omega_b")
         Omega_c = cosmosis_params.get_float("omega_c")
-        sigma8 = cosmosis_params.get_float("sigma_8", 0.8)
         n_s = cosmosis_params.get_float("n_s", 0.96)
         Omega_k = cosmosis_params.get_float("omega_k")
         # Read omega_nu from CosmoSIS (in newer CosmoSIS)
@@ -367,18 +383,29 @@ class MappingCosmoSIS(Mapping):
         w0 = cosmosis_params.get_float("w")
         wa = cosmosis_params.get_float("wa")
 
+        A_s, sigma8 = None, None
+        if "sigma_8" in cosmosis_params:
+            sigma8 = cosmosis_params.get_float("sigma_8")
+        if "a_s" in cosmosis_params:
+            A_s = cosmosis_params.get_float("a_s")
+        # When CosmoSIS runs CAMB it always put sigma8 in the datablock, in this case
+        # we prefer sigma8 to be backward compatible.
+        if sigma8 and A_s:
+            A_s = None
+
         # pylint: disable=duplicate-code
         self.set_params(
             Omega_c=Omega_c,
             Omega_b=Omega_b,
             h=h,
+            A_s=A_s,
             sigma8=sigma8,
             n_s=n_s,
             Omega_k=Omega_k,
             Neff=Neff,
             m_nu=m_nu,
             w0=w0,
-            wa=-wa,  # Is this minus sign here correct?
+            wa=wa,
             T_CMB=2.7255,
             # Modify CosmoSIS to make this available in the datablock
         )
@@ -388,7 +415,7 @@ class MappingCosmoSIS(Mapping):
         """Calculate the arguments necessary for CCL for this sample.
 
         :param sample: the datablock for the current sample
-        :return: the arguments required by CCL
+        :returns: the arguments required by CCL
         """
         pk_linear: None | PowerSpec = None
         pk_nonlin: None | PowerSpec = None
@@ -444,8 +471,8 @@ class MappingCosmoSIS(Mapping):
 class MappingCAMB(Mapping):
     """Mapping support for PyCAMB, the Python version of CAMB.
 
-    Note that the Python version of CAMB uses some different conventions from
-    the Fortran version of CAMB. The two are not interchangeable.
+    Note that the Python version of CAMB uses some different conventions from the
+    Fortran version of CAMB. The two are not interchangeable.
     """
 
     def get_params_names(
@@ -453,7 +480,7 @@ class MappingCAMB(Mapping):
     ) -> list[str]:
         """Return the names of the expected cosmological parameters for this mapping.
 
-        :return: a list of the cosmological parameter names
+        :returns: a list of the cosmological parameter names
 
         """
         match amplitude:
@@ -477,7 +504,7 @@ class MappingCAMB(Mapping):
             "wa",
         ]
 
-    def set_params_from_camb(self, params_values: parameters.ParamsMap) -> None:
+    def set_params_from_camb(self, params_values: ParamsMap) -> None:
         """Set the parameters in this mapping from the given CAMB-style parameters."""
         # pylint: disable-msg=R0914
 
@@ -510,13 +537,12 @@ class MappingCAMB(Mapping):
             As = None
             sigma8 = params_values["sigma8"]
 
-        # Here we have the following problem, some parameters used by CAMB
-        # are implicit, i.e., since they are not explicitly set the default
-        # ones are used. Thus, for instance, here we do not know which type of
-        # neutrino hierarchy is used. Reading cobaya interface to CAMB
-        # I noticed that it does not touch the neutrino variables and consequently
-        # in that case, we could assume that the defaults are being used.
-        # Nevertheless, we need a better solution.
+        # Here we have the following problem, some parameters used by CAMB are
+        # implicit, i.e., since they are not explicitly set the default ones are used.
+        # Thus, for instance, here we do not know which type of neutrino hierarchy is
+        # used. Reading cobaya interface to CAMB I noticed that it does not touch the
+        # neutrino variables and consequently in that case, we could assume that the
+        # defaults are being used. Nevertheless, we need a better solution.
 
         self.set_params(
             Omega_c=Omega_c0,
@@ -534,22 +560,22 @@ class MappingCAMB(Mapping):
         )
 
 
-mapping_classes: typing.Mapping[str, Type[Mapping]] = {
+mapping_classes: typing.Mapping[str, type[Mapping]] = {
     "CAMB": MappingCAMB,
     "CosmoSIS": MappingCosmoSIS,
 }
 
 
-def mapping_builder(*, input_style: str, **kwargs) -> Mapping:
+def mapping_builder(*, input_style: str) -> Mapping:
     """Return the Mapping class for the given input_style.
 
     If input_style is not recognized raise an exception.
 
     :param input_style: the name of the mapping
     :param kwargs: the parameters of the mapping
-    :return: the mapping object
+    :returns: the mapping object
     """
     if input_style not in mapping_classes:
         raise ValueError(f"input_style must be {*mapping_classes, }, not {input_style}")
 
-    return mapping_classes[input_style](**kwargs)
+    return mapping_classes[input_style]()
