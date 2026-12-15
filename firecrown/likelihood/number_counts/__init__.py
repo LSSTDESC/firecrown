@@ -25,6 +25,7 @@ from firecrown.likelihood.number_counts._systematics import (
 from firecrown.likelihood_base import (
     PhotoZShiftandStretchFactory,
     PhotoZShiftFactory,
+    SourceGalaxySelectFieldFactory,
 )
 
 __all__ = [
@@ -47,5 +48,6 @@ __all__ = [
     "PhotoZShiftandStretchFactory",
     "PhotoZShiftFactory",
     "PTNonLinearBiasSystematicFactory",
+    "SourceGalaxySelectFieldFactory",
     "SpecZStretchFactory",
 ]

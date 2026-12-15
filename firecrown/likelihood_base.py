@@ -1247,6 +1247,14 @@ class SourceGalaxySelectField(
     A systematic that allows specifying the 3D field that will be used
     to select the 3D power spectrum when computing the angular power
     spectrum.
+
+    The angular power spectrum of two tracers uses the 3D power spectrum named
+    ``"field0:field1"``, with the fields in the order of the tracers. A
+    :class:`firecrown.modeling_tools.PowerspectrumModifier` registers a power
+    spectrum under such a name. If the named power spectrum does not exist, a
+    ValueError is raised, unless one of the tracers is a perturbation theory or halo
+    model tracer. In that case the power spectrum is computed with that model and the
+    selected field is not used.
     """
 
     def __init__(self, field: str = "delta_matter"):
@@ -1268,6 +1276,37 @@ class SourceGalaxySelectField(
         :returns: a new source galaxy tracer arg with the systematic applied
         """
         return replace(tracer_arg, field=self.field)
+
+
+class SourceGalaxySelectFieldFactory(BaseModel):
+    """Factory class for SourceGalaxySelectField objects.
+
+    Used as a global systematic, it selects the 3D field of every source created by a
+    weak lensing or number counts factory.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: Annotated[
+        Literal["SourceGalaxySelectFieldFactory"],
+        Field(description="The type of the systematic."),
+    ] = "SourceGalaxySelectFieldFactory"
+
+    field_name: Annotated[
+        str,
+        Field(description="The name of the 3D field associated with the tracers."),
+    ]
+
+    def create(self, bin_name: str) -> SourceGalaxySelectField[SourceGalaxyArgs]:
+        """Required by the interface, but raises an error.
+
+        SourceGalaxySelectField systematics cannot be per-bin.
+        """
+        raise ValueError("SourceGalaxySelectField cannot be per-bin.")
+
+    def create_global(self) -> SourceGalaxySelectField[SourceGalaxyArgs]:
+        """Create a SourceGalaxySelectField object for the field ``field_name``."""
+        return SourceGalaxySelectField(field=self.field_name)
 
 
 class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):

@@ -50,12 +50,15 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_file = os.path.expandvars(params.get_string("sacc_file"))
     sacc_data = load_sacc_data(sacc_file)
 
-    # Create systematic to select modified power spectrum
-    baryon_systematic = wl.SelectField(field="delta_matter_baryons")
-
-    # Create weak lensing source with photo-z shift and baryon field
-    pzshift = wl.PhotoZShift(sacc_tracer="src0")
-    src0 = wl.WeakLensing(sacc_tracer="src0", systematics=[pzshift, baryon_systematic])
+    # Weak lensing sources with a photo-z shift per bin, computed with the power
+    # spectrum registered by the modifier below
+    wl_factory = wl.WeakLensingFactory(
+        per_bin_systematics=[wl.PhotoZShiftFactory()],
+        global_systematics=[
+            wl.SourceGalaxySelectFieldFactory(field_name="delta_matter_baryons")
+        ],
+    )
+    src0 = wl_factory.create_from_metadata_only("src0")
 
     # Create two-point statistics for cosmic shear
     stats = [

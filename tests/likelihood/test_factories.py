@@ -34,12 +34,15 @@ from firecrown.metadata_types import (
     GALAXY_SOURCE_TYPES,
     Clusters,
     Galaxies,
+    TomographicBin,
     TwoPointCorrelationSpace,
     TwoPointHarmonic,
     TwoPointReal,
+    TwoPointXY,
     TypeSource,
 )
-from firecrown.modeling_tools import ModelingTools
+from firecrown.modeling_tools import ModelingTools, PowerspectrumModifier
+from firecrown.updatable import get_default_params_map
 from firecrown.utils import (
     ClIntegrationMethod,
     ClIntegrationOptions,
@@ -1449,3 +1452,69 @@ data_source:
     # Create likelihood to ensure it works end-to-end
     likelihood = experiment.make_likelihood()
     assert likelihood is not None
+
+
+class DoubledPowerSpectrum(PowerspectrumModifier):
+    """Register twice the matter power spectrum for the field ``doubled``."""
+
+    name: str = "doubled:doubled"
+
+    def compute_p_of_k_z(self, tools: ModelingTools) -> pyccl.Pk2D:
+        """Compute twice the matter power spectrum."""
+        return 2.0 * tools.get_pk("delta_matter:delta_matter")
+
+
+def _compute_cells_with_systematics(
+    global_systematics: str,
+    bin_1: TomographicBin,
+    bin_2: TomographicBin,
+    tools: ModelingTools,
+) -> np.ndarray:
+    """Compute the C_ells of two bins, with the same systematics in all factories."""
+    factory = base_model_from_yaml(
+        TwoPointFactory,
+        f"""
+correlation_space: harmonic
+weak_lensing_factories:
+  - global_systematics: {global_systematics}
+number_counts_factories:
+  - global_systematics: {global_systematics}
+""",
+    )
+    (m1,), (m2,) = bin_1.measurements, bin_2.measurements
+    xy = TwoPointXY(x=bin_1, y=bin_2, x_measurement=m1, y_measurement=m2)
+    (two_point,) = factory.from_metadata(
+        [TwoPointHarmonic(XY=xy, ells=np.array([50, 200, 1000]))]
+    )
+    two_point.update(get_default_params_map(two_point))
+    return two_point.compute_theory_vector(tools)
+
+
+SELECT_DOUBLED = "[{type: SourceGalaxySelectFieldFactory, field_name: doubled}]"
+
+
+def test_select_field_factory_uses_modified_pk(
+    harmonic_bin_1: TomographicBin, harmonic_bin_2: TomographicBin
+) -> None:
+    """Test that the selected field gives the C_ells of the modified spectrum."""
+    tools = ModelingTools(pk_modifiers=[DoubledPowerSpectrum()])
+    tools.update(get_default_params_map(tools))
+    tools.prepare()
+
+    bins = (harmonic_bin_1, harmonic_bin_2)
+    reference = _compute_cells_with_systematics("[]", *bins, tools)
+    modified = _compute_cells_with_systematics(SELECT_DOUBLED, *bins, tools)
+
+    np.testing.assert_allclose(modified, 2.0 * reference, rtol=1.0e-12)
+
+
+def test_select_field_factory_missing_pk(
+    harmonic_bin_1: TomographicBin,
+    harmonic_bin_2: TomographicBin,
+    tools_with_vanilla_cosmology: ModelingTools,
+) -> None:
+    """Test that selecting a field without a registered spectrum raises an error."""
+    with pytest.raises(ValueError, match="No power spectrum for doubled:doubled"):
+        _compute_cells_with_systematics(
+            SELECT_DOUBLED, harmonic_bin_1, harmonic_bin_2, tools_with_vanilla_cosmology
+        )

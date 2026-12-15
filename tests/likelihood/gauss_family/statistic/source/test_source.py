@@ -5,6 +5,7 @@ Tests for the module firecrown.likelihood.statistic.source.
 # pylint: disable=too-many-locals
 
 import itertools as it
+from types import ModuleType
 from typing import Callable, List, Literal, Sequence
 
 import numpy as np
@@ -457,6 +458,68 @@ def test_nc_photozshiftandstretchfactory_no_globals() -> None:
     factory = nc_factories.PhotoZShiftandStretchFactory()
     with pytest.raises(ValueError, match="PhotoZShiftandStretch cannot be global"):
         _ = factory.create_global()
+
+
+@pytest.mark.parametrize("module", [wl, nc], ids=["weak_lensing", "number_counts"])
+def test_selectfieldfactory_no_per_bin(module: ModuleType) -> None:
+    factory = module.SourceGalaxySelectFieldFactory(field_name="new_field")
+    with pytest.raises(ValueError, match="SourceGalaxySelectField cannot be per-bin"):
+        _ = factory.create("bin_1")
+
+
+def test_selectfieldfactory_requires_field_name() -> None:
+    with pytest.raises(ValidationError, match="field_name"):
+        _ = wl.WeakLensingFactory.model_validate(
+            {"global_systematics": [{"type": "SourceGalaxySelectFieldFactory"}]}
+        )
+
+
+def test_wl_selectfieldfactory_sets_tracer_field(
+    sacc_galaxy_cells_src0_src0: SaccGalaxyHarmonicFixture,
+    tools_with_vanilla_cosmology: ModelingTools,
+) -> None:
+    (src0,) = extract_all_tracers_tomographic_bins(
+        sacc_galaxy_cells_src0_src0.sacc_data
+    )
+    factory = wl.WeakLensingFactory.model_validate(
+        {
+            "global_systematics": [
+                {
+                    "type": "SourceGalaxySelectFieldFactory",
+                    "field_name": "delta_matter_baryons",
+                }
+            ]
+        }
+    )
+    source = factory.create(src0)
+    source.update(ParamsMap())
+
+    tracers = source.get_tracers(tools_with_vanilla_cosmology)
+    assert [tracer.field for tracer in tracers] == ["delta_matter_baryons"]
+
+
+def test_nc_selectfieldfactory_sets_tracer_field(
+    sacc_galaxy_cells_lens0_lens0: SaccGalaxyHarmonicFixture,
+    tools_with_vanilla_cosmology: ModelingTools,
+) -> None:
+    (lens0,) = extract_all_tracers_tomographic_bins(
+        sacc_galaxy_cells_lens0_lens0.sacc_data
+    )
+    factory = nc.NumberCountsFactory.model_validate(
+        {
+            "global_systematics": [
+                {
+                    "type": "SourceGalaxySelectFieldFactory",
+                    "field_name": "delta_matter_baryons",
+                }
+            ]
+        }
+    )
+    source = factory.create(lens0)
+    source.update(ParamsMap({"lens0_bias": 1.5}))
+
+    tracers = source.get_tracers(tools_with_vanilla_cosmology)
+    assert [tracer.field for tracer in tracers] == ["delta_matter_baryons"]
 
 
 def test_nc_speczstretchfactory_no_globals() -> None:
