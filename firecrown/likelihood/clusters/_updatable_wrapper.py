@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict, TypeGuard
+from collections.abc import Iterable, Sequence
+from typing import NotRequired, Protocol, TypedDict, TypeGuard
 
 from firecrown.updatable import (
     Updatable,
     UpdatableCollection,
     register_new_updatable_parameter,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
 
 
 class _ClusterParameters(Protocol):

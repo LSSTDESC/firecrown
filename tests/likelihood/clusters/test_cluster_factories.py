@@ -45,7 +45,7 @@ from firecrown.likelihood.factories import (
 from firecrown.likelihood.number_counts import NumberCountsFactory
 from firecrown.likelihood.weak_lensing import WeakLensingFactory
 from firecrown.metadata_types import TwoPointCorrelationSpace
-from firecrown.modeling_tools import ModelingTools
+from firecrown.modeling_tools import CCLFactory, ModelingTools
 from firecrown.updatable import get_default_params_map
 from firecrown.utils import base_model_from_yaml, base_model_to_yaml
 from tests._types import SaccGalaxyHarmonicFixture
@@ -172,7 +172,10 @@ def evaluate(likelihood: ConstGaussian, tools: ModelingTools) -> float:
 
 
 def cluster_experiment(
-    cluster_sacc_data: sacc.Sacc, tmp_path: Path, factory: BinnedClusterFactory
+    cluster_sacc_data: sacc.Sacc,
+    tmp_path: Path,
+    factory: BinnedClusterFactory,
+    ccl_factory: CCLFactory | None = None,
 ) -> ClusterExperiment:
     """Save the SACC data with a covariance and return an experiment reading it."""
     sacc_path = tmp_path / "clusters.fits"
@@ -180,6 +183,7 @@ def cluster_experiment(
     return ClusterExperiment(
         cluster_factory=factory,
         data_source=DataSourceSacc(sacc_data_file=str(sacc_path)),
+        ccl_factory=ccl_factory,
     )
 
 
@@ -485,15 +489,23 @@ def test_binned_cluster_factory_yaml() -> None:
 # Experiments and likelihood builders
 
 
+@pytest.mark.parametrize("ccl_factory", [None, CCLFactory()])
 def test_cluster_experiment_counts(
-    cluster_sacc_data: sacc.Sacc, tmp_path: Path
+    cluster_sacc_data: sacc.Sacc, tmp_path: Path, ccl_factory: CCLFactory | None
 ) -> None:
-    """A counts and mean mass likelihood evaluates to a finite chi-squared."""
+    """A counts and mean mass likelihood evaluates to a finite chi-squared.
+
+    A given CCLFactory is kept; without one the experiment makes a default.
+    """
     experiment = cluster_experiment(
         cluster_sacc_data,
         tmp_path,
         BinnedClusterFactory(abundance_factories=[abundance()]),
+        ccl_factory,
     )
+    if ccl_factory is not None:
+        assert experiment.ccl_factory is ccl_factory
+    assert isinstance(experiment.ccl_factory, CCLFactory)
     likelihood = experiment.make_likelihood()
     assert isinstance(likelihood, ConstGaussian)
     assert len(likelihood.get_data_vector()) == 4
