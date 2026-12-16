@@ -15,7 +15,7 @@ from firecrown.likelihood.number_counts._systematics import (
     LinearBiasSystematic,
     MagnificationBiasSystematic,
     PTNonLinearBiasSystematic,
-    SpecZStretch,
+    SpecZFoG,
 )
 from firecrown.likelihood_base import (
     PhotoZShiftandStretchFactory,
@@ -120,35 +120,35 @@ class ConstantMagnificationBiasSystematicFactory(BaseModel):
         raise ValueError("ConstantMagnificationBiasSystematic cannot be global.")
 
 
-class SpecZStretchFactory(BaseModel):
-    """Factory class for SpecZStretch objects."""
+class SpecZFoGFactory(BaseModel):
+    """Factory class for SpecZFoG objects."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     type: Annotated[
-        Literal["SpecZStretchFactory"],
+        Literal["SpecZFoGFactory"],
         Field(description="The type of the systematic."),
-    ] = "SpecZStretchFactory"
+    ] = "SpecZFoGFactory"
 
     kernel: Annotated[
         FoGKernel,
         Field(description="The kernel of the Fingers-of-God convolution."),
     ] = FoGKernel.GAUSSIAN
 
-    def create(self, bin_name: str) -> SpecZStretch:
-        """Create a SpecZStretch object with the given tracer name.
+    def create(self, bin_name: str) -> SpecZFoG:
+        """Create a SpecZFoG object with the given tracer name.
 
         :param bin_name: the name of the bin
-        :returns: the created SpecZStretch object
+        :returns: the created SpecZFoG object
         """
-        return SpecZStretch(bin_name, kernel=self.kernel)
+        return SpecZFoG(bin_name, kernel=self.kernel)
 
-    def create_global(self) -> SpecZStretch:
+    def create_global(self) -> SpecZFoG:
         """Required by the interface, but raises an error.
 
-        SpecZStretch systematics cannot be global.
+        SpecZFoG systematics cannot be global.
         """
-        raise ValueError("SpecZStretch cannot be global.")
+        raise ValueError("SpecZFoG cannot be global.")
 
 
 NumberCountsSystematicFactory = Annotated[
@@ -159,7 +159,7 @@ NumberCountsSystematicFactory = Annotated[
     | MagnificationBiasSystematicFactory
     | ConstantMagnificationBiasSystematicFactory
     | SourceGalaxySelectFieldFactory
-    | SpecZStretchFactory,
+    | SpecZFoGFactory,
     Field(discriminator="type", union_mode="left_to_right"),
 ]
 

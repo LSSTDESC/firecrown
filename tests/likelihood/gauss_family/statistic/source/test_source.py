@@ -33,8 +33,8 @@ from firecrown.likelihood._source import (
 )
 from firecrown.likelihood.number_counts import (
     FoGKernel,
-    dndz_stretch_fog_gaussian,
-    dndz_stretch_fog_lorentzian,
+    dndz_convolve_fog_gaussian,
+    dndz_convolve_fog_lorentzian,
 )
 from firecrown.likelihood.number_counts._args import NumberCountsArgs
 from firecrown.likelihood.weak_lensing import WeakLensingArgs
@@ -54,8 +54,8 @@ from tests._types import SaccGalaxyHarmonicFixture
         nc_factories.PTNonLinearBiasSystematicFactory(),
         nc_factories.MagnificationBiasSystematicFactory(),
         nc_factories.ConstantMagnificationBiasSystematicFactory(),
-        nc_factories.SpecZStretchFactory(),
-        nc_factories.SpecZStretchFactory(kernel=FoGKernel.LORENTZIAN),
+        nc_factories.SpecZFoGFactory(),
+        nc_factories.SpecZFoGFactory(kernel=FoGKernel.LORENTZIAN),
     ],
     ids=[
         "PhotoZShiftFactory",
@@ -64,8 +64,8 @@ from tests._types import SaccGalaxyHarmonicFixture
         "PTNonLinearBiasSystematicFactory",
         "MagnificationBiasSystematicFactory",
         "ConstantMagnificationBiasSystematicFactory",
-        "SpecZStretchFactory_gaussian",
-        "SpecZStretchFactory_lorentzian",
+        "SpecZFoGFactory_gaussian",
+        "SpecZFoGFactory_lorentzian",
     ],
 )
 def fixture_nc_sys_factory(
@@ -527,18 +527,18 @@ def test_nc_selectfieldfactory_sets_tracer_field(
     assert [tracer.field for tracer in tracers] == ["delta_matter_baryons"]
 
 
-def test_nc_speczstretchfactory_no_globals() -> None:
+def test_nc_speczfogfactory_no_globals() -> None:
     """Check that the systematic cannot be created for all bins at once."""
-    factory = nc_factories.SpecZStretchFactory()
-    with pytest.raises(ValueError, match="SpecZStretch cannot be global"):
+    factory = nc_factories.SpecZFoGFactory()
+    with pytest.raises(ValueError, match="SpecZFoG cannot be global"):
         _ = factory.create_global()
 
 
-def test_nc_speczstretchfactory_unknown_kernel() -> None:
+def test_nc_speczfogfactory_unknown_kernel() -> None:
     """Check that the factory rejects a kernel that is not in FoGKernel."""
     with pytest.raises(ValidationError, match="kernel"):
         _ = nc.NumberCountsFactory.model_validate(
-            {"per_bin_systematics": [{"type": "SpecZStretchFactory", "kernel": "top"}]}
+            {"per_bin_systematics": [{"type": "SpecZFoGFactory", "kernel": "top"}]}
         )
 
 
@@ -804,8 +804,8 @@ def _fog_lorentzian_exact(
 FOG_TRANSFORMS = pytest.mark.parametrize(
     "transform,exact",
     [
-        (dndz_stretch_fog_gaussian, _fog_gaussian_exact),
-        (dndz_stretch_fog_lorentzian, _fog_lorentzian_exact),
+        (dndz_convolve_fog_gaussian, _fog_gaussian_exact),
+        (dndz_convolve_fog_lorentzian, _fog_lorentzian_exact),
     ],
     ids=["gaussian", "lorentzian"],
 )
@@ -823,7 +823,7 @@ FOG_TRANSFORMS = pytest.mark.parametrize(
     ],
     ids=["even", "odd", "logarithmic"],
 )
-def test_dndz_stretch_fog(
+def test_dndz_convolve_fog(
     transform: FogTransform,
     exact: Callable[[npt.NDArray[np.float64], float], npt.NDArray[np.float64]],
     sigma_v: float,
@@ -840,7 +840,7 @@ def test_dndz_stretch_fog(
 
 
 @FOG_TRANSFORMS
-def test_dndz_stretch_fog_coarse_grid(
+def test_dndz_convolve_fog_coarse_grid(
     transform: FogTransform,
     exact: Callable[[npt.NDArray[np.float64], float], npt.NDArray[np.float64]],
 ) -> None:
@@ -862,7 +862,7 @@ def test_dndz_stretch_fog_coarse_grid(
 
 
 @FOG_TRANSFORMS
-def test_dndz_stretch_fog_limits(transform: FogTransform, exact: object) -> None:
+def test_dndz_convolve_fog_limits(transform: FogTransform, exact: object) -> None:
     """Check that a negligible velocity dispersion leaves the dndz unchanged."""
     del exact
     z = np.linspace(0.2, 0.8, 100)
@@ -879,7 +879,7 @@ def test_dndz_stretch_fog_limits(transform: FogTransform, exact: object) -> None
 
 @FOG_TRANSFORMS
 @pytest.mark.parametrize("sigma_v", [-1.0, np.nan, np.inf])
-def test_dndz_stretch_fog_invalid_sigma_v(
+def test_dndz_convolve_fog_invalid_sigma_v(
     transform: FogTransform, exact: object, sigma_v: float
 ) -> None:
     """Check that a negative or non-finite velocity dispersion raises an error."""
@@ -891,7 +891,7 @@ def test_dndz_stretch_fog_invalid_sigma_v(
 
 @FOG_TRANSFORMS
 @pytest.mark.parametrize("value", [0.0, -1.0, np.nan, np.inf])
-def test_dndz_stretch_fog_invalid_dndz(
+def test_dndz_convolve_fog_invalid_dndz(
     transform: FogTransform, exact: object, value: float
 ) -> None:
     """Check that a dndz that cannot be normalized raises an error."""
@@ -904,14 +904,14 @@ def test_dndz_stretch_fog_invalid_dndz(
 @pytest.mark.parametrize(
     "transform,cdf",
     [
-        (dndz_stretch_fog_gaussian, normal.cdf),
-        (dndz_stretch_fog_lorentzian, laplace(scale=np.sqrt(0.5)).cdf),
+        (dndz_convolve_fog_gaussian, normal.cdf),
+        (dndz_convolve_fog_lorentzian, laplace(scale=np.sqrt(0.5)).cdf),
     ],
     ids=["gaussian", "lorentzian"],
 )
 @pytest.mark.parametrize("width", [0.01, 0.1])
 @pytest.mark.parametrize("sigma_v", [300.0, 1000.0, 3000.0])
-def test_dndz_stretch_fog_top_hat(
+def test_dndz_convolve_fog_top_hat(
     transform: FogTransform,
     cdf: Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]],
     width: float,
@@ -947,18 +947,18 @@ def test_dndz_stretch_fog_top_hat(
 @pytest.mark.parametrize(
     "kernel,transform",
     [
-        (FoGKernel.GAUSSIAN, dndz_stretch_fog_gaussian),
-        (FoGKernel.LORENTZIAN, dndz_stretch_fog_lorentzian),
+        (FoGKernel.GAUSSIAN, dndz_convolve_fog_gaussian),
+        (FoGKernel.LORENTZIAN, dndz_convolve_fog_lorentzian),
     ],
 )
-def test_nc_speczstretch_systematic(
+def test_nc_speczfog_systematic(
     tools_with_vanilla_cosmology: ModelingTools,
     kernel: FoGKernel,
     transform: FogTransform,
 ) -> None:
     """Check that the systematic applies its kernel to the tracer arguments."""
-    systematic = nc_factories.SpecZStretchFactory(kernel=kernel).create("lens0")
-    assert isinstance(systematic, nc.SpecZStretch)
+    systematic = nc_factories.SpecZFoGFactory(kernel=kernel).create("lens0")
+    assert isinstance(systematic, nc.SpecZFoG)
     assert get_default_params(systematic) == {"lens0_sigma_v": 0.0}
 
     z = np.linspace(0.2, 0.8, 100)
@@ -974,11 +974,11 @@ def test_nc_speczstretch_systematic(
 @pytest.mark.parametrize(
     "kernel,transform",
     [
-        ("gaussian", dndz_stretch_fog_gaussian),
-        ("lorentzian", dndz_stretch_fog_lorentzian),
+        ("gaussian", dndz_convolve_fog_gaussian),
+        ("lorentzian", dndz_convolve_fog_lorentzian),
     ],
 )
-def test_nc_speczstretch_from_yaml(
+def test_nc_speczfog_from_yaml(
     sacc_galaxy_cells_lens0_lens0: SaccGalaxyHarmonicFixture,
     tools_with_vanilla_cosmology: ModelingTools,
     kernel: str,
@@ -989,7 +989,7 @@ def test_nc_speczstretch_from_yaml(
         nc.NumberCountsFactory,
         f"""
         per_bin_systematics:
-        - type: SpecZStretchFactory
+        - type: SpecZFoGFactory
           kernel: {kernel}
         include_rsd: true
         """,
@@ -1027,10 +1027,10 @@ def test_nc_speczstretch_from_yaml(
     assert np.all(cells < 0.99 * compute_cells(lens0.dndz))
 
 
-def test_nc_speczstretch_unknown_kernel() -> None:
+def test_nc_speczfog_unknown_kernel() -> None:
     """Check that the systematic rejects a kernel that is not in FoGKernel."""
     with pytest.raises(ValueError, match="'top' is not a valid FoGKernel"):
-        _ = nc.SpecZStretch("lens0", kernel="top")  # type: ignore[arg-type]
+        _ = nc.SpecZFoG("lens0", kernel="top")  # type: ignore[arg-type]
 
 
 def _check_tatt_alignment_systematic_zdep(

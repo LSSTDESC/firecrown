@@ -59,14 +59,14 @@ class SelectField(SourceGalaxySelectField[NumberCountsArgs]):
     """Systematic to select 3D field."""
 
 
-SPEC_Z_STRETCH_DEFAULT_SIGMA_V = 0.0
+SPEC_Z_FOG_DEFAULT_SIGMA_V = 0.0
 
 
 class FoGKernel(StrEnum):
     """This class defines the kernel of the Fingers-of-God convolution.
 
-    The GAUSSIAN kernel is described in :func:`dndz_stretch_fog_gaussian` and the
-    LORENTZIAN kernel in :func:`dndz_stretch_fog_lorentzian`.
+    The GAUSSIAN kernel is described in :func:`dndz_convolve_fog_gaussian` and the
+    LORENTZIAN kernel in :func:`dndz_convolve_fog_lorentzian`.
     """
 
     GAUSSIAN = auto()
@@ -139,7 +139,7 @@ def _convolve_dndz_fog(
     return z, np.clip(dndz_new, 0.0, None)
 
 
-def dndz_stretch_fog_gaussian(
+def dndz_convolve_fog_gaussian(
     z: npt.NDArray[np.float64],
     dndz: npt.NDArray[np.float64],
     sigma_v: float,
@@ -170,7 +170,7 @@ def dndz_stretch_fog_gaussian(
     return _convolve_dndz_fog(z, dndz, sigma_v, lambda x: np.exp(-0.5 * x**2))
 
 
-def dndz_stretch_fog_lorentzian(
+def dndz_convolve_fog_lorentzian(
     z: npt.NDArray[np.float64],
     dndz: npt.NDArray[np.float64],
     sigma_v: float,
@@ -204,7 +204,7 @@ def dndz_stretch_fog_lorentzian(
     )
 
 
-class SpecZStretch(NumberCountsSystematic):
+class SpecZFoG(NumberCountsSystematic):
     """A spec-z convolution for the Fingers-of-God (FoG) effect.
 
     This systematic convolves the spec-z distribution with a kernel to model
@@ -220,7 +220,7 @@ class SpecZStretch(NumberCountsSystematic):
     def __init__(
         self, sacc_tracer: str, kernel: FoGKernel = FoGKernel.GAUSSIAN
     ) -> None:
-        """Create a SpecZStretch object, using the specified tracer name.
+        """Create a SpecZFoG object, using the specified tracer name.
 
         :param sacc_tracer: the name of the tracer in the SACC file. This is used
             as a prefix for its parameters.
@@ -231,14 +231,12 @@ class SpecZStretch(NumberCountsSystematic):
 
         self.sigma_v: float = cast(
             float,
-            register_new_updatable_parameter(
-                default_value=SPEC_Z_STRETCH_DEFAULT_SIGMA_V
-            ),
+            register_new_updatable_parameter(default_value=SPEC_Z_FOG_DEFAULT_SIGMA_V),
         )
 
         self._transform = {
-            FoGKernel.GAUSSIAN: dndz_stretch_fog_gaussian,
-            FoGKernel.LORENTZIAN: dndz_stretch_fog_lorentzian,
+            FoGKernel.GAUSSIAN: dndz_convolve_fog_gaussian,
+            FoGKernel.LORENTZIAN: dndz_convolve_fog_lorentzian,
         }[FoGKernel(kernel)]
 
     def apply(

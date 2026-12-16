@@ -7,7 +7,7 @@ from firecrown.likelihood.number_counts._factories import (
     NumberCountsFactory,
     NumberCountsSystematicFactory,
     PTNonLinearBiasSystematicFactory,
-    SpecZStretchFactory,
+    SpecZFoGFactory,
 )
 from firecrown.likelihood.number_counts._source import NumberCounts
 from firecrown.likelihood.number_counts._systematics import (
@@ -19,9 +19,9 @@ from firecrown.likelihood.number_counts._systematics import (
     PhotoZShiftandStretch,
     PTNonLinearBiasSystematic,
     SelectField,
-    SpecZStretch,
-    dndz_stretch_fog_gaussian,
-    dndz_stretch_fog_lorentzian,
+    SpecZFoG,
+    dndz_convolve_fog_gaussian,
+    dndz_convolve_fog_lorentzian,
 )
 
 # Re-export shared factories from base module
@@ -42,9 +42,9 @@ __all__ = [
     "PhotoZShiftandStretch",
     "PTNonLinearBiasSystematic",
     "SelectField",
-    "SpecZStretch",
-    "dndz_stretch_fog_gaussian",
-    "dndz_stretch_fog_lorentzian",
+    "SpecZFoG",
+    "dndz_convolve_fog_gaussian",
+    "dndz_convolve_fog_lorentzian",
     # Factories
     "ConstantMagnificationBiasSystematicFactory",
     "LinearBiasSystematicFactory",
@@ -55,5 +55,5 @@ __all__ = [
     "PhotoZShiftFactory",
     "PTNonLinearBiasSystematicFactory",
     "SourceGalaxySelectFieldFactory",
-    "SpecZStretchFactory",
+    "SpecZFoGFactory",
 ]
