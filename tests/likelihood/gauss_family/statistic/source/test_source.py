@@ -6,7 +6,7 @@ Tests for the module firecrown.likelihood.statistic.source.
 
 import itertools as it
 from types import ModuleType
-from typing import Callable, List, Literal, Sequence
+from typing import Callable, List, Sequence
 
 import numpy as np
 import numpy.typing as npt
@@ -16,7 +16,8 @@ import sacc
 from numpy.testing import assert_allclose
 from pydantic import ValidationError
 from scipy.interpolate import Akima1DInterpolator
-from scipy.stats import exponnorm
+from scipy.stats import exponnorm, laplace
+from scipy.stats import norm as normal
 
 import firecrown.likelihood.number_counts as nc
 import firecrown.likelihood.number_counts._factories as nc_factories
@@ -29,6 +30,9 @@ from firecrown.likelihood._source import (
     Tracer,
     dndz_shift_and_stretch_active,
     dndz_shift_and_stretch_passive,
+)
+from firecrown.likelihood.number_counts import (
+    FoGKernel,
     dndz_stretch_fog_gaussian,
     dndz_stretch_fog_lorentzian,
 )
@@ -37,6 +41,7 @@ from firecrown.likelihood.weak_lensing import WeakLensingArgs
 from firecrown.metadata_functions import extract_all_tracers_tomographic_bins
 from firecrown.modeling_tools import ModelingTools
 from firecrown.updatable import ParamsMap, get_default_params
+from firecrown.utils import base_model_from_yaml, base_model_to_yaml
 from tests._types import SaccGalaxyHarmonicFixture
 
 
@@ -50,7 +55,7 @@ from tests._types import SaccGalaxyHarmonicFixture
         nc_factories.MagnificationBiasSystematicFactory(),
         nc_factories.ConstantMagnificationBiasSystematicFactory(),
         nc_factories.SpecZStretchFactory(),
-        nc_factories.SpecZStretchFactory(kernel="lorentzian"),
+        nc_factories.SpecZStretchFactory(kernel=FoGKernel.LORENTZIAN),
     ],
     ids=[
         "PhotoZShiftFactory",
@@ -523,12 +528,14 @@ def test_nc_selectfieldfactory_sets_tracer_field(
 
 
 def test_nc_speczstretchfactory_no_globals() -> None:
+    """Check that the systematic cannot be created for all bins at once."""
     factory = nc_factories.SpecZStretchFactory()
     with pytest.raises(ValueError, match="SpecZStretch cannot be global"):
         _ = factory.create_global()
 
 
 def test_nc_speczstretchfactory_unknown_kernel() -> None:
+    """Check that the factory rejects a kernel that is not in FoGKernel."""
     with pytest.raises(ValidationError, match="kernel"):
         _ = nc.NumberCountsFactory.model_validate(
             {"per_bin_systematics": [{"type": "SpecZStretchFactory", "kernel": "top"}]}
@@ -856,7 +863,7 @@ def test_dndz_stretch_fog_coarse_grid(
 
 @FOG_TRANSFORMS
 def test_dndz_stretch_fog_limits(transform: FogTransform, exact: object) -> None:
-    """Check a zero and a negative velocity dispersion."""
+    """Check that a negligible velocity dispersion leaves the dndz unchanged."""
     del exact
     z = np.linspace(0.2, 0.8, 100)
     dndz = _gaussian_dndz(z, FOG_WIDTH)
@@ -865,22 +872,91 @@ def test_dndz_stretch_fog_limits(transform: FogTransform, exact: object) -> None
     assert_allclose(z_new, z)
     assert_allclose(dndz_new, dndz)
 
-    with pytest.raises(ValueError, match="sigma_v must not be negative"):
-        transform(z, dndz, -1.0)
+    # Below 1e-6 of the grid step the dndz is returned unchanged.
+    _, dndz_new = transform(z, dndz, 1.0e-6)
+    assert_allclose(dndz_new, dndz, rtol=0.0)
+
+
+@FOG_TRANSFORMS
+@pytest.mark.parametrize("sigma_v", [-1.0, np.nan, np.inf])
+def test_dndz_stretch_fog_invalid_sigma_v(
+    transform: FogTransform, exact: object, sigma_v: float
+) -> None:
+    """Check that a negative or non-finite velocity dispersion raises an error."""
+    del exact
+    z = np.linspace(0.2, 0.8, 100)
+    with pytest.raises(ValueError, match="sigma_v must be finite and not negative"):
+        transform(z, _gaussian_dndz(z, FOG_WIDTH), sigma_v)
+
+
+@FOG_TRANSFORMS
+@pytest.mark.parametrize("value", [0.0, -1.0, np.nan, np.inf])
+def test_dndz_stretch_fog_invalid_dndz(
+    transform: FogTransform, exact: object, value: float
+) -> None:
+    """Check that a dndz that cannot be normalized raises an error."""
+    del exact
+    z = np.linspace(0.2, 0.8, 100)
+    with pytest.raises(ValueError, match="integral of dndz must be positive"):
+        transform(z, np.full_like(z, value), 300.0)
+
+
+@pytest.mark.parametrize(
+    "transform,cdf",
+    [
+        (dndz_stretch_fog_gaussian, normal.cdf),
+        (dndz_stretch_fog_lorentzian, laplace(scale=np.sqrt(0.5)).cdf),
+    ],
+    ids=["gaussian", "lorentzian"],
+)
+@pytest.mark.parametrize("width", [0.01, 0.1])
+@pytest.mark.parametrize("sigma_v", [300.0, 1000.0, 3000.0])
+def test_dndz_stretch_fog_top_hat(
+    transform: FogTransform,
+    cdf: Callable[[npt.NDArray[np.float64]], npt.NDArray[np.float64]],
+    width: float,
+    sigma_v: float,
+) -> None:
+    """Compare with the exact convolution of a top-hat inside a wider grid.
+
+    The convolved dndz and its derivative with respect to sigma_v are checked, also
+    for a kernel wider than the top-hat.
+    """
+    z = np.linspace(0.35, 0.65, 3001)
+    half_step = 0.5 * (z[1] - z[0])
+    inside = np.abs(z - FOG_Z_MEAN) < 0.5 * width + 0.1 * half_step
+    dndz = np.where(inside, 1.0 / width, 0.0)
+    # The interpolated dndz falls to zero over one grid step outside the top-hat.
+    lower, upper = z[inside][0] - half_step, z[inside][-1] + half_step
+
+    def exact(sigma: float) -> npt.NDArray[np.float64]:
+        sigma_s = (1.0 + FOG_Z_MEAN) * sigma / 299792.458
+        return (cdf((z - lower) / sigma_s) - cdf((z - upper) / sigma_s)) / width
+
+    _, dndz_new = transform(z, dndz, sigma_v)
+    expected = exact(sigma_v)
+    assert_allclose(dndz_new, expected, rtol=0.0, atol=1.0e-3 * expected.max())
+
+    delta = 1.0e-3 * sigma_v
+    derivative = transform(z, dndz, sigma_v + delta)[1] - dndz_new
+    expected = exact(sigma_v + delta) - expected
+    atol = 0.05 * np.abs(expected).max()
+    assert_allclose(derivative, expected, rtol=0.0, atol=atol)
 
 
 @pytest.mark.parametrize(
     "kernel,transform",
     [
-        ("gaussian", dndz_stretch_fog_gaussian),
-        ("lorentzian", dndz_stretch_fog_lorentzian),
+        (FoGKernel.GAUSSIAN, dndz_stretch_fog_gaussian),
+        (FoGKernel.LORENTZIAN, dndz_stretch_fog_lorentzian),
     ],
 )
 def test_nc_speczstretch_systematic(
     tools_with_vanilla_cosmology: ModelingTools,
-    kernel: Literal["gaussian", "lorentzian"],
+    kernel: FoGKernel,
     transform: FogTransform,
 ) -> None:
+    """Check that the systematic applies its kernel to the tracer arguments."""
     systematic = nc_factories.SpecZStretchFactory(kernel=kernel).create("lens0")
     assert isinstance(systematic, nc.SpecZStretch)
     assert get_default_params(systematic) == {"lens0_sigma_v": 0.0}
@@ -895,8 +971,65 @@ def test_nc_speczstretch_systematic(
     assert_allclose(new_tracer_args.dndz, expected_dndz)
 
 
+@pytest.mark.parametrize(
+    "kernel,transform",
+    [
+        ("gaussian", dndz_stretch_fog_gaussian),
+        ("lorentzian", dndz_stretch_fog_lorentzian),
+    ],
+)
+def test_nc_speczstretch_from_yaml(
+    sacc_galaxy_cells_lens0_lens0: SaccGalaxyHarmonicFixture,
+    tools_with_vanilla_cosmology: ModelingTools,
+    kernel: str,
+    transform: FogTransform,
+) -> None:
+    """Check the C_ells of a source with RSD and FoG created from YAML."""
+    factory = base_model_from_yaml(
+        nc.NumberCountsFactory,
+        f"""
+        per_bin_systematics:
+        - type: SpecZStretchFactory
+          kernel: {kernel}
+        include_rsd: true
+        """,
+    )
+    assert (
+        base_model_from_yaml(
+            nc.NumberCountsFactory, base_model_to_yaml(factory)
+        ).model_dump()
+        == factory.model_dump()
+    )
+
+    (lens0,) = extract_all_tracers_tomographic_bins(
+        sacc_galaxy_cells_lens0_lens0.sacc_data
+    )
+    source = factory.create(lens0)
+    source.update(ParamsMap({"lens0_bias": 1.5, "lens0_sigma_v": 3000.0}))
+    (tracer,) = source.get_tracers(tools_with_vanilla_cosmology)
+    assert tracer.tracer_name == "galaxies+rsd"
+
+    cosmo = tools_with_vanilla_cosmology.get_ccl_cosmology()
+    ells = np.array([10.0, 100.0, 1000.0])
+
+    def compute_cells(dndz: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        expected = pyccl.NumberCountsTracer(
+            cosmo,
+            has_rsd=True,
+            dndz=(lens0.z, dndz),
+            bias=(lens0.z, np.full_like(lens0.z, 1.5)),
+        )
+        return pyccl.angular_cl(cosmo, expected, expected, ells)
+
+    cells = pyccl.angular_cl(cosmo, tracer.ccl_tracer, tracer.ccl_tracer, ells)
+    _, dndz_fog = transform(lens0.z, lens0.dndz, 3000.0)
+    assert_allclose(cells, compute_cells(dndz_fog), rtol=1.0e-10)
+    assert np.all(cells < 0.99 * compute_cells(lens0.dndz))
+
+
 def test_nc_speczstretch_unknown_kernel() -> None:
-    with pytest.raises(ValueError, match="Unknown Fingers-of-God kernel: top"):
+    """Check that the systematic rejects a kernel that is not in FoGKernel."""
+    with pytest.raises(ValueError, match="'top' is not a valid FoGKernel"):
         _ = nc.SpecZStretch("lens0", kernel="top")  # type: ignore[arg-type]
 
 

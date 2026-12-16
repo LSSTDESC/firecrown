@@ -12,6 +12,7 @@ from firecrown.likelihood.number_counts._factories import (
 from firecrown.likelihood.number_counts._source import NumberCounts
 from firecrown.likelihood.number_counts._systematics import (
     ConstantMagnificationBiasSystematic,
+    FoGKernel,
     LinearBiasSystematic,
     MagnificationBiasSystematic,
     PhotoZShift,
@@ -19,6 +20,8 @@ from firecrown.likelihood.number_counts._systematics import (
     PTNonLinearBiasSystematic,
     SelectField,
     SpecZStretch,
+    dndz_stretch_fog_gaussian,
+    dndz_stretch_fog_lorentzian,
 )
 
 # Re-export shared factories from base module
@@ -31,6 +34,7 @@ from firecrown.likelihood_base import (
 __all__ = [
     # Sources and systematics
     "ConstantMagnificationBiasSystematic",
+    "FoGKernel",
     "LinearBiasSystematic",
     "MagnificationBiasSystematic",
     "NumberCounts",
@@ -39,6 +43,8 @@ __all__ = [
     "PTNonLinearBiasSystematic",
     "SelectField",
     "SpecZStretch",
+    "dndz_stretch_fog_gaussian",
+    "dndz_stretch_fog_lorentzian",
     # Factories
     "ConstantMagnificationBiasSystematicFactory",
     "LinearBiasSystematicFactory",

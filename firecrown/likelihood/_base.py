@@ -11,7 +11,6 @@ compatibility with code that imports from firecrown.likelihood._base directly.
 
 from firecrown.likelihood_base import (
     SOURCE_GALAXY_SYSTEMATIC_DEFAULT_DELTA_Z,
-    SOURCE_GALAXY_SYSTEMATIC_DEFAULT_SIGMA_V,
     SOURCE_GALAXY_SYSTEMATIC_DEFAULT_SIGMA_Z,
     GuardedStatistic,
     Likelihood,
@@ -27,7 +26,6 @@ from firecrown.likelihood_base import (
     SourceGalaxyPhotoZShiftandStretch,
     SourceGalaxySelectField,
     SourceGalaxySelectFieldFactory,
-    SourceGalaxySpecZStretch,
     SourceGalaxySystematic,
     SourceSystematic,
     Statistic,
@@ -36,8 +34,6 @@ from firecrown.likelihood_base import (
     TrivialStatistic,
     dndz_shift_and_stretch_active,
     dndz_shift_and_stretch_passive,
-    dndz_stretch_fog_gaussian,
-    dndz_stretch_fog_lorentzian,
 )
 
 __all__ = [
@@ -51,7 +47,6 @@ __all__ = [
     "SourceGalaxyPhotoZShiftandStretch",
     "SourceGalaxySelectField",
     "SourceGalaxySelectFieldFactory",
-    "SourceGalaxySpecZStretch",
     "SourceGalaxySystematic",
     "SourceSystematic",
     "Statistic",
@@ -64,9 +59,6 @@ __all__ = [
     "PhotoZShiftandStretchFactory",
     "SOURCE_GALAXY_SYSTEMATIC_DEFAULT_DELTA_Z",
     "SOURCE_GALAXY_SYSTEMATIC_DEFAULT_SIGMA_Z",
-    "SOURCE_GALAXY_SYSTEMATIC_DEFAULT_SIGMA_V",
     "dndz_shift_and_stretch_active",
     "dndz_shift_and_stretch_passive",
-    "dndz_stretch_fog_gaussian",
-    "dndz_stretch_fog_lorentzian",
 ]

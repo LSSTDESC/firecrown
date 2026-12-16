@@ -11,6 +11,7 @@ from firecrown.likelihood.number_counts._args import NumberCountsArgs
 from firecrown.likelihood.number_counts._source import NumberCounts
 from firecrown.likelihood.number_counts._systematics import (
     ConstantMagnificationBiasSystematic,
+    FoGKernel,
     LinearBiasSystematic,
     MagnificationBiasSystematic,
     PTNonLinearBiasSystematic,
@@ -130,9 +131,9 @@ class SpecZStretchFactory(BaseModel):
     ] = "SpecZStretchFactory"
 
     kernel: Annotated[
-        Literal["gaussian", "lorentzian"],
+        FoGKernel,
         Field(description="The kernel of the Fingers-of-God convolution."),
-    ] = "gaussian"
+    ] = FoGKernel.GAUSSIAN
 
     def create(self, bin_name: str) -> SpecZStretch:
         """Create a SpecZStretch object with the given tracer name.
