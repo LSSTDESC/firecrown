@@ -44,10 +44,11 @@ from firecrown.updatable import (
 
 
 class Likelihood(Updatable):
-    """Likelihood is an abstract class.
+    """Abstract base class for evaluating a likelihood.
 
-    Concrete subclasses represent specific likelihood forms (e.g. gaussian with
-    constant covariance matrix, or Student's t, etc.).
+    A likelihood evaluates the probability mass or density of fixed observed data
+    as a function of the model parameters. Concrete subclasses choose the
+    likelihood form and the inputs needed to evaluate it.
 
     Concrete subclasses must have an implementation of both :meth:`read` and
     :meth:`compute_loglike`. Note that abstract subclasses of Likelihood might implement
@@ -69,18 +70,15 @@ class Likelihood(Updatable):
 
     @abstractmethod
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the covariance matrix for this likelihood from the SACC file.
+        """Read the inputs this likelihood requires from a SACC object.
 
         :param sacc_data: The SACC data object to be read
         """
 
     def make_realization_vector(self) -> npt.NDArray[np.float64]:
-        """Create a new realization of the model.
+        """Generate a realization at the current model parameters, if supported.
 
-        This new realization uses the previously computed theory vector and covariance
-        matrix.
-
-        :returns: the new realization of the theory vector
+        :returns: The generated values as a vector.
         """
         raise NotImplementedError(
             "This class does not implement make_realization_vector."
@@ -89,14 +87,11 @@ class Likelihood(Updatable):
     def make_realization(
         self, sacc_data: sacc.Sacc, add_noise: bool = True, strict: bool = True
     ) -> sacc.Sacc:
-        """Create a new realization of the model.
+        """Generate a model realization in a SACC object, if supported.
 
-        This realization uses the previously computed theory vector and covariance
-        matrix.
-
-        :param sacc_data: The SACC data object containing the covariance matrix
-        :param add_noise: If True, add noise to the realization. If False, return
-            only the theory vector.
+        :param sacc_data: The SACC object used as a template for the output.
+        :param add_noise: If True, sample noisy values. If False, use the
+            theoretical predictions without noise.
         :param strict: If True, check that the indices of the realization cover
             all the indices of the SACC data object.
 
@@ -104,10 +99,10 @@ class Likelihood(Updatable):
         """
 
     def compute_loglike_for_sampling(self, tools: ModelingTools) -> float:
-        """Compute the log-likelihood of generic CCL data, swallowing some CCL errors.
+        """Evaluate the log-likelihood at the current model parameters for sampling.
 
-         If CCL raises an error indicating an integration error, this function
-         returns -np.inf.
+        Return negative infinity on CCL errors whose message starts with
+        ``Error CCL_ERROR``. Other CCL errors are propagated.
 
         :param tools: the ModelingTools to be used in calculating the likelihood
         :returns: the log-likelihood
@@ -122,10 +117,11 @@ class Likelihood(Updatable):
 
     @abstractmethod
     def compute_loglike(self, tools: ModelingTools) -> float:
-        """Compute the log-likelihood of generic CCL data.
+        """Evaluate the log-likelihood of the fixed data at the current parameters.
 
         :param tools: the ModelingTools to be used in calculating the likelihood
-        :returns: the log-likelihood
+        :returns: The scalar log-likelihood, with normalization as defined by
+            the concrete likelihood.
         """
 
 
@@ -368,13 +364,19 @@ class StatisticUnreadError(RuntimeError):
 
 
 class Statistic(Updatable):
-    """The abstract base class for all physics-related statistics.
+    """The abstract base class for Firecrown statistic components.
 
-    Statistics read data from a SACC object as part of a multi-phase
-    initialization. They manage a :class:`DataVector` and, given a
-    :class:`ModelingTools` object, can compute a :class:`TheoryVector`.
+    A statistic represents an observable or a statistical summary of one or
+    more observables. When configured for use in a :class:`GaussFamily`
+    likelihood, it supplies its observed or supplied values in a
+    :class:`DataVector`, computes the corresponding :class:`TheoryVector` with
+    one prediction per data entry in the same order, and records covariance
+    indices (``sacc_indices``) locating those entries in the likelihood's
+    shared covariance matrix.
 
-    Statistics represent things like two-point functions and mass functions.
+    A :class:`Statistic` does not own the covariance matrix; multiple
+    statistics in the same :class:`GaussFamily` likelihood are coupled through
+    their shared covariance matrix and cross-covariances.
     """
 
     def __init__(self, parameter_prefix: None | str = None):
@@ -430,14 +432,14 @@ class Statistic(Updatable):
 
     @abstractmethod
     def get_data_vector(self) -> DataVector:
-        """Gets the statistic data vector.
+        """Return this statistic's data vector.
 
         :returns: The data vector.
         """
 
     @final
     def compute_theory_vector(self, tools: ModelingTools) -> TheoryVector:
-        """Compute a statistic from sources, applying any systematics.
+        """Compute this statistic's theory vector.
 
         :param tools: the modeling tools used to compute the theory vector.
         :returns: The computed theory vector.
@@ -453,7 +455,7 @@ class Statistic(Updatable):
 
     @abstractmethod
     def _compute_theory_vector(self, tools: ModelingTools) -> TheoryVector:
-        """Compute a statistic from sources, concrete implementation."""
+        """Compute this statistic's theory vector."""
 
     def get_theory_vector(self) -> TheoryVector:
         """Returns the last computed theory vector.
@@ -505,10 +507,9 @@ class GuardedStatistic(Updatable):
     def get_data_vector(self) -> DataVector:
         """Return the contained :class:`Statistic`'s data vector.
 
-        :class:`GuardedStatistic` ensures that :meth:`read` has been called.
-        first.
+        :class:`GuardedStatistic` ensures that :meth:`read` has been called first.
 
-        :returns: The most recently calculated  data vector.
+        :returns: The statistic's data vector.
         """
         if not self.statistic.ready:
             raise StatisticUnreadError(self.statistic)
@@ -597,47 +598,55 @@ class TrivialStatistic(Statistic):
 
 
 class SourceSystematic(Updatable):
-    """An abstract systematic class (e.g., shear biases, photo-z shifts, etc.).
+    """Base class for components that model effects such as shear calibration bias.
 
-    This class currently has no methods at all, because the argument types for
-    the `apply` method of different subclasses are different.
+    Subclasses define their own `apply` methods because their argument types
+    differ. Some subclasses use the same hook to configure a modeling choice.
     """
 
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Call to allow this object to read from the appropriate sacc data.
+        """Read any inputs this component needs from a SACC object.
 
         :param sacc_data: The SACC data object to be read
         """
 
 
 class Source(Updatable):
-    """Abstract base class for all observables that can be correlated.
+    """Model component for one projected observable.
 
-    Sources are used in the creation of two-point functions.
+    A Source describes a projected observable and creates one or more Firecrown
+    ``Tracer`` objects. Unlike a Statistic, it does not supply the data vector
+    or compute the theory vector.
+
+    Each Source has a single name, ``sacc_tracer``, which prefixes its
+    parameters. When the Source reads its inputs from SACC, this is the name of
+    a SACC tracer. A Source built from a projected-field descriptor needs no
+    SACC file.
     """
 
     cosmo_hash: None | int
     tracers: Sequence[Tracer]
 
     def __init__(self, sacc_tracer: str) -> None:
-        """Create a Source object that uses the named tracer.
+        """Create a Source object with the given name.
 
-        :param sacc_tracer: the name of the tracer in the SACC file. This is used
-            as a prefix for its parameters.
+        :param sacc_tracer: The name of the Source, used as a prefix for its
+            parameters. It identifies a SACC tracer when inputs are read from
+            SACC.
         """
         super().__init__(parameter_prefix=sacc_tracer)
         self.sacc_tracer = sacc_tracer
 
     @abstractmethod
     def read_systematics(self, sacc_data: sacc.Sacc) -> None:
-        """Abstract method to read the systematics for this source from the SACC file.
+        """Read any SACC inputs needed by this Source's systematic components.
 
         :param sacc_data: The SACC data object to be read
         """
 
     @final
     def read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the data for this source from the SACC file.
+        """Initialize this Source and its systematic components from a SACC object.
 
         :param sacc_data: The SACC data object to be read
         """
@@ -646,7 +655,7 @@ class Source(Updatable):
 
     @abstractmethod
     def _read(self, sacc_data: sacc.Sacc) -> None:
-        """Abstract method to read the data for this source from the SACC file.
+        """Read the SACC inputs for the projected observable this Source describes.
 
         :param sacc_data: The SACC data object to be read
         """
@@ -664,8 +673,8 @@ class Source(Updatable):
     def _update(self, params: ParamsMap) -> None:
         """Implementation of Updatable interface method `_update`.
 
-        This clears the current hash and tracer, and calls the abstract method
-        `_update_source`, which must be implemented in all subclasses.
+        This clears cached cosmology and tracer data. It then calls
+        `_update_source`, which subclasses must implement.
 
         :param params: the parameters to be used for the update
         """
@@ -682,20 +691,20 @@ class Source(Updatable):
 
     @abstractmethod
     def create_tracers(self, tools: ModelingTools) -> tuple[Sequence[Tracer], object]:
-        """Abstract method to create tracers for this Source.
+        """Create Firecrown tracers for this Source.
 
-        :param tools: The modeling tools used for creating the tracers
+        :param tools: The modeling tools used for creating the Firecrown tracers.
         """
 
     @final
     def get_tracers(self, tools: ModelingTools) -> Sequence[Tracer]:
-        """Return the tracer for the given cosmology.
+        """Return the Firecrown tracers for the given cosmology.
 
         This method caches its result, so if called a second time with the same
         cosmology, no calculation needs to be done.
 
-        :param tools: The modeling tools used for creating the tracers
-        :returns: the list of tracers
+        :param tools: The modeling tools used for creating the Firecrown tracers.
+        :returns: The Firecrown tracers.
         """
         ccl_cosmo = tools.get_ccl_cosmology()
 
@@ -709,15 +718,17 @@ class Source(Updatable):
 
 
 class Tracer:
-    """Extending the pyccl.Tracer object with additional information.
+    """Wrap a CCL tracer with Firecrown model information.
 
-    Bundles together a pyccl.Tracer object with optional information about the
-    underlying 3D field, or a pyccl.nl_pt.PTTracer and halo profiles.
+    Bundles a :class:`pyccl.Tracer` with a tracer component name and optional
+    information about the underlying 3D field, perturbation theory, and
+    halo-model calculations. The component name identifies a contribution to a
+    prediction, not a SACC tracer.
     """
 
     @staticmethod
     def determine_field_name(field: None | str, tracer: None | str) -> str:
-        """Gets a field name for a tracer.
+        """Get a field name for a Firecrown tracer.
 
         This function encapsulates the policy for determining the value to be
         assigned to the :attr:`field` attribute of a :class:`Tracer`.
@@ -726,7 +737,7 @@ class Tracer:
         defining the initialization policy.
 
         :param field: the (stub) name of the field
-        :param tracer: the name of the tracer
+        :param tracer: the tracer component name
         :returns: the full name of the field
         """
         if field is not None:
@@ -744,21 +755,21 @@ class Tracer:
         halo_profile: None | pyccl.halos.HaloProfile = None,
         halo_2pt: None | pyccl.halos.Profile2pt = None,
     ):
-        """Initialize a new Tracer based on the provided tracer.
+        """Initialize a Firecrown Tracer from a CCL tracer.
 
-        Note that the :class:`pyccl.Tracer` is not copied; we store a reference to the
-        original tracer. Be careful not to accidentally share :class:`pyccl.Tracer`s.
+        The :class:`pyccl.Tracer` is not copied; this object stores a reference
+        to it.
 
-        If no tracer_name is supplied, then the tracer_name is set to the name of the
-        :class:`pyccl.Tracer` class that was used.
+        If no tracer component name is supplied, the component name is set to
+        the name of the :class:`pyccl.Tracer` class.
 
         If no `field` is given, then the attribute :attr:`field` is set to either
         (1) the tracer_name, if one was given, or (2) 'delta_matter'.
 
-        :param tracer: the pyccl.Tracer used as the basis for this Tracer.
-        :param tracer_name: optional name of the tracer.
-        :param field: optional name of the field associated with the tracer.
-        :param pt_tracer: optional non-linear perturbation theory tracer.
+        :param tracer: the CCL tracer wrapped by this object.
+        :param tracer_name: optional tracer component name.
+        :param field: optional name of the associated 3D field.
+        :param pt_tracer: optional non-linear perturbation-theory tracer.
         """
         assert tracer is not None
         self.ccl_tracer = tracer
@@ -785,7 +796,7 @@ class Tracer:
         return self.halo_profile is not None
 
 
-# Sources of galaxy distributions
+# Sources for projected galaxy observables
 
 
 @dataclass(frozen=True)
@@ -812,10 +823,10 @@ class SourceGalaxySystematic(SourceSystematic, Generic[_SourceGalaxyArgsT]):
     ) -> _SourceGalaxyArgsT:
         """Apply method to include systematics in the tracer_arg.
 
-        :param tools: the modeling tools use to update the tracer arg
-        :param tracer_arg: the original source galaxy tracer arg to which we
-           apply the systematic.
-        :returns: a new source galaxy tracer arg with the systematic applied
+        :param tools: The modeling tools used to update the source argument.
+        :param tracer_arg: The original Source argument to which the systematic
+           is applied.
+        :returns: A new Source argument with the systematic applied.
         """
 
 
@@ -943,10 +954,10 @@ class SourceGalaxyPhotoZShift(
     """
 
     def __init__(self, sacc_tracer: str, active: bool = True) -> None:
-        """Create a PhotoZShift object, using the specified tracer name.
+        """Create a PhotoZShift object using the specified SACC tracer name.
 
-        :param sacc_tracer: the name of the tracer in the SACC file. This is used
-            as a prefix for its parameters.
+        :param sacc_tracer: The SACC tracer name, used as a prefix for this
+            object's parameters.
         :param active: whether to use and active or passive transformation
         """
         super().__init__(parameter_prefix=sacc_tracer)
@@ -967,10 +978,10 @@ class SourceGalaxyPhotoZShift(
     ) -> _SourceGalaxyArgsT:
         """Apply a shift to the photo-z distribution of a source.
 
-        :param tools: the modeling tools use to update the tracer arg
-        :param tracer_arg: the original source galaxy tracer arg to which we
-            apply the systematic.
-        :returns: a new source galaxy tracer arg with the systematic applied
+        :param tools: The modeling tools used to update the Source argument.
+        :param tracer_arg: The original Source argument to which the systematic
+            is applied.
+        :returns: A new Source argument with the systematic applied.
         """
         new_z, new_dndz = self._transform(
             tracer_arg.z, tracer_arg.dndz, self.delta_z, 1.0
@@ -993,11 +1004,11 @@ class PhotoZShiftFactory(BaseModel):
     ] = "PhotoZShiftFactory"
 
     def create(self, bin_name: str) -> PhotoZShift:
-        """Create a PhotoZShift object with the given tracer name."""
+        """Create a PhotoZShift object for the given SACC tracer name."""
         return PhotoZShift(bin_name)
 
     def create_global(self) -> PhotoZShift:
-        """Create a PhotoZShift object with the given tracer name."""
+        """Create a global PhotoZShift object."""
         raise ValueError("PhotoZShift cannot be global.")
 
 
@@ -1023,10 +1034,10 @@ class SourceGalaxyPhotoZShiftandStretch(SourceGalaxyPhotoZShift[_SourceGalaxyArg
     """
 
     def __init__(self, sacc_tracer: str, active: bool = True) -> None:
-        """Create a PhotoZShift object, using the specified tracer name.
+        """Create a PhotoZShift object using the specified SACC tracer name.
 
-        :param sacc_tracer: the name of the tracer in the SACC file. This is used
-            as a prefix for its parameters.
+        :param sacc_tracer: The SACC tracer name, used as a prefix for this
+            object's parameters.
         :param active: whether to use and active or passive transformation
         """
         super().__init__(sacc_tracer)
@@ -1068,22 +1079,21 @@ class PhotoZShiftandStretchFactory(BaseModel):
     ] = "PhotoZShiftandStretchFactory"
 
     def create(self, bin_name: str) -> PhotoZShiftandStretch:
-        """Create a PhotoZShiftandStretch object with the given tracer name."""
+        """Create a PhotoZShiftandStretch object for a SACC tracer name."""
         return PhotoZShiftandStretch(bin_name)
 
     def create_global(self) -> PhotoZShiftandStretch:
-        """Create a PhotoZShiftandStretch object with the given tracer name."""
+        """Create a global PhotoZShiftandStretch object."""
         raise ValueError("PhotoZShiftandStretch cannot be global.")
 
 
 class SourceGalaxySelectField(
     SourceGalaxySystematic[_SourceGalaxyArgsT], Generic[_SourceGalaxyArgsT]
 ):
-    """The source galaxy select field systematic.
+    """Select the 3D field used in an angular power spectrum prediction.
 
-    A systematic that allows specifying the 3D field that will be used
-    to select the 3D power spectrum when computing the angular power
-    spectrum.
+    This modeling choice uses the Source's systematics interface to specify
+    which 3D power spectrum to use. It does not itself model a systematic effect.
 
     The angular power spectrum of two tracers uses the 3D power spectrum named
     ``"field0:field1"``, with the fields in the order of the tracers. A
@@ -1097,7 +1107,7 @@ class SourceGalaxySelectField(
     def __init__(self, field: str = "delta_matter"):
         """Specify which 3D field should be used when computing angular power spectra.
 
-        :param field: the name of the 3D field that is associated to the tracer.
+        :param field: The 3D field associated with the projected observable.
         """
         super().__init__()
         self.field = field
@@ -1105,12 +1115,11 @@ class SourceGalaxySelectField(
     def apply(
         self, tools: ModelingTools, tracer_arg: _SourceGalaxyArgsT
     ) -> _SourceGalaxyArgsT:
-        """Apply method to include systematics in the tracer_arg.
+        """Select the 3D field in the Source argument.
 
-        :param tools: the modeling tools used to update the tracer_arg
-        :param tracer_arg: the original source galaxy tracer arg to which we
-            apply the systematics.
-        :returns: a new source galaxy tracer arg with the systematic applied
+        :param tools: The modeling tools used to update the Source argument.
+        :param tracer_arg: The original Source argument.
+        :returns: A new Source argument with the selected field.
         """
         return replace(tracer_arg, field=self.field)
 
@@ -1118,8 +1127,8 @@ class SourceGalaxySelectField(
 class SourceGalaxySelectFieldFactory(BaseModel):
     """Factory class for SourceGalaxySelectField objects.
 
-    Used as a global systematic, it selects the 3D field of every source created by a
-    weak lensing or number counts factory.
+    Listed in a factory's ``global_systematics``, it selects the 3D field of every
+    Source created by a weak lensing or number counts factory.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -1137,7 +1146,7 @@ class SourceGalaxySelectFieldFactory(BaseModel):
     def create(self, bin_name: str) -> SourceGalaxySelectField[SourceGalaxyArgs]:
         """Required by the interface, but raises an error.
 
-        SourceGalaxySelectField systematics cannot be per-bin.
+        SourceGalaxySelectField cannot be per-bin.
         """
         raise ValueError("SourceGalaxySelectField cannot be per-bin.")
 
@@ -1147,7 +1156,7 @@ class SourceGalaxySelectFieldFactory(BaseModel):
 
 
 class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):
-    """Source class for galaxy based sources."""
+    """Base Source class for projected observables from galaxy samples."""
 
     tracer_args: _SourceGalaxyArgsT
 
@@ -1159,8 +1168,8 @@ class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):
     ):
         """Initialize the SourceGalaxy object.
 
-        :param sacc_tracer: the name of the tracer in the SACC file. This is used
-            as a prefix for its parameters.
+        :param sacc_tracer: The SACC tracer name, used as a prefix for this
+            object's parameters.
 
         """
         super().__init__(sacc_tracer)
@@ -1172,7 +1181,7 @@ class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):
         ] = UpdatableCollection(systematics)
 
     def read_systematics(self, sacc_data: sacc.Sacc) -> None:
-        """Read the systematics for this source from the SACC file.
+        """Let each configured systematic component read any SACC inputs it needs.
 
         :param sacc_data: The SACC data object to be read
         """
@@ -1180,10 +1189,10 @@ class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):
             systematic.read(sacc_data)
 
     def _read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the galaxy redshift distribution model from a sacc file.
+        """Read the redshift distribution from the named SACC tracer.
 
         All derived classes must call this method in their own `_read` method
-        after they have read their own data and initialized their tracer_args.
+        after they have read their own inputs and initialized their tracer_args.
 
         :param sacc_data: The SACC data object to be read
         """

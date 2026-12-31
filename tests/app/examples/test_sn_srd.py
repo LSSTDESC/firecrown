@@ -146,7 +146,7 @@ class TestExampleSupernovaSRD:
 
     def test_build_likelihood_execution(self, tmp_path: Path) -> None:
         """Test that build_likelihood from template executes successfully."""
-        # Generate real SACC file and factory (downloads from GitHub)
+        # Download the synthetic supernova data and copy the likelihood factory.
         builder = ExampleSupernovaSRD(
             output_path=tmp_path,
             prefix="test_sn",

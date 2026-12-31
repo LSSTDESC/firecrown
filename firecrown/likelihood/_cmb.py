@@ -13,7 +13,7 @@ from firecrown.modeling_tools import ModelingTools
 
 @dataclass(frozen=True)
 class CMBConvergenceArgs:
-    """Class for CMB convergence tracer arguments."""
+    """Arguments used by a CMB convergence Source to create Firecrown tracers."""
 
     scale: float = 1.0
     field: str = "delta_matter"
@@ -21,7 +21,7 @@ class CMBConvergenceArgs:
 
 
 class CMBConvergence(Source):
-    """Source class for CMB convergence lensing."""
+    """Source for CMB lensing convergence in a two-point statistic."""
 
     def __init__(
         self,
@@ -32,7 +32,7 @@ class CMBConvergence(Source):
     ):
         """Initialize the CMBConvergence object.
 
-        :param sacc_tracer: the name of the tracer in the SACC file.
+        :param sacc_tracer: The SACC tracer name.
         :param scale: the scale of the source.
         :param z_source: the source redshift for CMB lensing.
         """
@@ -45,20 +45,17 @@ class CMBConvergence(Source):
         self.tracer_args: CMBConvergenceArgs
 
     def read_systematics(self, sacc_data: sacc.Sacc) -> None:
-        """Read the systematics for this source from the SACC file.
-
-        For CMB sources, there are no systematics to read.
-        """
+        """Do nothing because this Source has no systematic components."""
 
     def _read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the CMB tracer data from a sacc file."""
+        """Initialize projection arguments and check that the SACC tracer exists."""
         self.tracer_args = CMBConvergenceArgs(
             scale=self.scale,
             field="delta_matter",
             z_source=self.z_source,
         )
 
-        # For CMB, we just verify the tracer exists
+        # This path only checks the SACC tracer name; it does not read its metadata.
         sacc_data.get_tracer(self.sacc_tracer)
 
     def get_scale(self) -> float:
@@ -71,11 +68,11 @@ class CMBConvergence(Source):
     def create_tracers(
         self, tools: ModelingTools
     ) -> tuple[list[Tracer], CMBConvergenceArgs]:
-        """Create the CMB convergence tracer."""
+        """Create the Firecrown tracer that wraps the CCL lensing tracer."""
         ccl_cosmo = tools.get_ccl_cosmology()
         tracer_args = self.tracer_args
 
-        # Create CMB lensing tracer using z_source from tracer_args
+        # Create the CCL lensing tracer using z_source from tracer_args.
         ccl_cmb_tracer = pyccl.CMBLensingTracer(
             ccl_cosmo, z_source=tracer_args.z_source
         )
@@ -116,13 +113,13 @@ class CMBConvergenceFactory(BaseModel):
         self._cache: dict[int, CMBConvergence] = {}
 
     def create(self, cmb_tracer: ProjectedField) -> CMBConvergence:
-        """Create a CMBConvergence object with the given inferred galaxy z distribution.
+        """Create a CMBConvergence object from projected-field metadata.
 
-        :param cmb_tracer: the inferred galaxy redshift distribution
+        :param cmb_tracer: CMB lensing projected-field metadata.
         :returns: a fully initialized CMBConvergence object
         """
         assert isinstance(cmb_tracer, CMBLensing)
-        # Use the bin_name as the tracer identifier
+        # bin_name contains the SACC tracer name.
         sacc_tracer = cmb_tracer.bin_name
         tracer_id = hash(sacc_tracer)
 
@@ -139,7 +136,7 @@ class CMBConvergenceFactory(BaseModel):
     def create_from_metadata_only(self, sacc_tracer: str) -> CMBConvergence:
         """Create a CMBConvergence object from metadata only.
 
-        :param sacc_tracer: the name of the tracer
+        :param sacc_tracer: The SACC tracer name.
         :returns: a fully initialized CMBConvergence object
         """
         tracer_id = hash(sacc_tracer)

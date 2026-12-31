@@ -25,7 +25,7 @@ Because it makes use of `pyccl` it needs to instantiate a `pyccl.Cosmology` obje
 For each MCMC sample we extract *all* of the cosmological parameters from the sampler.
 They are all passed to `pyccl` to create the appropriate `pyccl.Cosmology`, using what `pyccl` calls its `calculator mode <https://ccl.readthedocs.io/en/latest/source/notation_and_other_cosmological_conventions.html#the-calculator-mode>`_.
 This means we rely upon the sampling framework to supply cosmological parameters.
-The sampling framework will also supply other observables such as *distances*, rather than calculating them within `pyccl`.
+The sampling framework will also supply theoretical inputs such as *distances*, rather than calculating them within `pyccl`.
 
 Sampler Details
 ---------------
@@ -46,4 +46,3 @@ For Cobaya, if you forget to include `theory.camb` (or some other `BoltzmannBase
 For CosmoSIS, if you forget to include the `consistency` module in your pipeline, Firecrown will fail when it looks for one of the quantities that `consistency` would have produced. This will happen during the first sample.
 
 For NumCosmo, if you forget to put the cosmological model in your model set, NumCosmo will fail at its first step.
-

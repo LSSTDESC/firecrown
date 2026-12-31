@@ -50,8 +50,9 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_file = os.path.expandvars(params.get_string("sacc_file"))
     sacc_data = load_sacc_data(sacc_file)
 
-    # Weak lensing sources with a photo-z shift per bin, computed with the power
-    # spectrum registered by the modifier below
+    # Choose the baryon-modified matter power spectrum for the shear prediction.
+    # The factory gives each weak-lensing Source its own photo-z shift, and the
+    # modifier below registers the selected power spectrum.
     wl_factory = wl.WeakLensingFactory(
         per_bin_systematics=[wl.PhotoZShiftFactory()],
         global_systematics=[

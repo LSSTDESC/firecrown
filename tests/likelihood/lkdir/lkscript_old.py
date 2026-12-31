@@ -1,6 +1,4 @@
-"""
-Provides a trivial likelihood factory function for testing purposes.
-"""
+"""Test the legacy module-level likelihood object, rather than a factory."""
 
 from . import lkmodule
 

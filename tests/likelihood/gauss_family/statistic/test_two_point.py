@@ -495,7 +495,7 @@ def test_use_source_factory_invalid_measurement(
 ) -> None:
     with pytest.raises(
         ValueError,
-        match="Measurement .* not found in inferred galaxy redshift distribution .*",
+        match="Measurement .* not available for projected field '.*'",
     ):
         use_source_factory(harmonic_bin_1, Galaxies.PART_OF_XI_MINUS, tp_factory)
 

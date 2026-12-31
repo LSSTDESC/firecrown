@@ -766,7 +766,7 @@ def test_precomputed_warning(minimal_const_gaussian_PM: ConstGaussianPM) -> None
 
 
 def test_uneven_nz_size_error_lens(minimal_const_gaussian_PM: ConstGaussianPM) -> None:
-    # Check the case of uneven lens N(z) lengths.
+    # Check the case of uneven lens-sample N(z) lengths.
     tracer_args = SourceGalaxyArgs(
         z=np.array([0.1, 0.2, 0.3]), dndz=np.array([1.0, 2.0, 3.0])
     )
@@ -787,7 +787,9 @@ def test_uneven_nz_size_error_lens(minimal_const_gaussian_PM: ConstGaussianPM) -
     minimal_const_gaussian_PM.statistics.append(cast(GuardedStatistic, stat_container))
     with pytest.raises(
         AssertionError,
-        match=re.escape("N(z) sampling must be the same for all lens tracers."),
+        match=re.escape(
+            "N(z) sampling must be the same for all lens-sample SACC tracers."
+        ),
     ):
         minimal_const_gaussian_PM._generate_maps()
 
@@ -795,7 +797,7 @@ def test_uneven_nz_size_error_lens(minimal_const_gaussian_PM: ConstGaussianPM) -
 def test_uneven_nz_size_error_source(
     minimal_const_gaussian_PM: ConstGaussianPM,
 ) -> None:
-    # Check the case of uneven source N(z) lengths.
+    # Check the case of uneven source-galaxy N(z) lengths.
     tracer_args = SourceGalaxyArgs(
         z=np.array([0.1, 0.2, 0.3]), dndz=np.array([1.0, 2.0, 3.0])
     )
@@ -816,7 +818,9 @@ def test_uneven_nz_size_error_source(
     minimal_const_gaussian_PM.statistics.append(cast(GuardedStatistic, stat_container))
     with pytest.raises(
         AssertionError,
-        match=re.escape("N(z) sampling must be the same for all source tracers."),
+        match=re.escape(
+            "N(z) sampling must be the same for all source-galaxy SACC tracers."
+        ),
     ):
         minimal_const_gaussian_PM._generate_maps()
 

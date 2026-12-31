@@ -16,7 +16,7 @@ class ConstGaussian(GaussFamily):
     """
 
     def compute_loglike(self, tools: ModelingTools) -> float:
-        """Compute the log-likelihood.
+        """Return minus half the chi-squared, omitting the Gaussian normalization.
 
         :params tools: The modeling tools used to compute the likelihood.
         :returns: The log-likelihood.
@@ -24,9 +24,11 @@ class ConstGaussian(GaussFamily):
         return -0.5 * self.compute_chisq(tools)
 
     def make_realization_vector(self) -> np.ndarray:
-        """Create a new (randomized) realization of the model.
+        """Add Gaussian noise to the previously computed theory vector.
 
-        :returns: A new realization of the model
+        The noise is drawn using the stored covariance matrix.
+
+        :returns: The simulated data vector.
         """
         theory_vector = self.get_theory_vector()
         assert self.cholesky is not None

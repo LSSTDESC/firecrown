@@ -32,9 +32,7 @@ def _validate_list_of_tomographic_bins(
             bin_names_set.add(tomographic_bin.bin_name)
 
     if bin_names:
-        raise ValueError(
-            f"Duplicate inferred galaxy z distribution bin names found: {bin_names}"
-        )
+        raise ValueError(f"Duplicate projected field names found: {bin_names}")
 
 
 def make_all_photoz_bin_combinations(

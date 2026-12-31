@@ -95,10 +95,11 @@ class ExampleClusterShear(AnalysisBuilder):
     ] = 2
 
     def generate_sacc(self, output_path: Path) -> Path:
-        """Simulate clusters and their lensing profiles in SACC format.
+        """Write synthetic cluster counts, masses, and profiles in SACC format.
 
-        The SACC file holds counts, mean log10 mass, DeltaSigma and reduced
-        shear; the likelihood selects the observables it uses.
+        Counts and mean log10 masses come from a simulated catalog. The stacked
+        DeltaSigma and reduced shear profiles are NFW predictions evaluated for
+        its clusters and supplied as data, without added measurement noise.
 
         :param output_path: Output directory
         :returns: Path to generated SACC file

@@ -1,6 +1,6 @@
 """Supernova SRD analysis example generator.
 
-Generates a complete supernova analysis example using LSST DESC SRD Year 1 data.
+Generates a supernova analysis example using synthetic LSST DESC SRD Year 1 data.
 """
 
 from dataclasses import dataclass
@@ -46,8 +46,8 @@ def sn_srd_magnitude_parameter() -> Parameter:
 class ExampleSupernovaSRD(AnalysisBuilder):
     """Supernova SRD analysis example.
 
-    Downloads LSST DESC SRD Year 1 supernova data and generates
-    framework configurations for distance modulus fitting.
+    Downloads the synthetic LSST DESC SRD Year 1 supernova data and generates
+    framework configurations for apparent-magnitude fitting.
     """
 
     description: ClassVar[str] = "Supernova SRD analysis with LSST DESC synthetic data"
@@ -68,7 +68,7 @@ class ExampleSupernovaSRD(AnalysisBuilder):
     ] = "sn_srd"
 
     def generate_sacc(self, output_path: Path) -> Path:
-        """Download supernova SRD data from LSST DESC repository.
+        """Download synthetic supernova SRD data from LSST DESC.
 
         :param output_path: Output directory
         :returns: Path to downloaded SACC file

@@ -1,7 +1,7 @@
 """Cosmic shear analysis example generator.
 
-Generates synthetic weak lensing cosmic shear data with realistic
-noise and covariance for testing and demonstration purposes.
+Generates synthetic cosmic shear power spectra from model predictions with
+Gaussian noise and a diagonal covariance for testing and demonstration.
 """
 
 from dataclasses import dataclass
@@ -147,7 +147,7 @@ class ExampleCosmicShear(AnalysisBuilder):
         cosmo: pyccl.Cosmology,
         z_range: np.ndarray,
     ) -> tuple[sacc.Sacc, np.ndarray, list[pyccl.WeakLensingTracer]]:
-        """Tracer generation phase."""
+        """Create SACC tracers and CCL tracers for the source-galaxy bins."""
         task2 = progress.add_task("Creating tomographic tracers...", total=None)
         np.random.seed(self.seed)
         sacc_data = sacc.Sacc()
@@ -206,7 +206,8 @@ class ExampleCosmicShear(AnalysisBuilder):
     def generate_sacc(self, output_path: Path) -> Path:
         """Generate synthetic cosmic shear data in SACC format.
 
-        Creates SACC file with tomographic bins, power spectra, and covariance.
+        Writes SACC tracers for the source-galaxy bins, synthetic power spectra,
+        and their covariance.
 
         :param output_path: Output directory
         :returns: Path to generated SACC file
@@ -228,7 +229,7 @@ class ExampleCosmicShear(AnalysisBuilder):
                 progress, summary, output_path
             )
 
-            # Phase 2: Tracers
+            # Phase 2: SACC and CCL tracers
             sacc_data, _, tracers = self._tracer_phase(
                 progress, summary, cosmo, z_range
             )
@@ -297,7 +298,7 @@ class ExampleCosmicShear(AnalysisBuilder):
         table.add_row("Multipoles", f"{ell_range.min():.0f} - {ell_range.max():.0f}")
 
     def _show_tracer_config(self, bin_centers: np.ndarray, table: Table) -> None:
-        """Display tracer configuration."""
+        """Display the source-galaxy bin configuration."""
         table.add_row("Number of bins", f"{self.n_bins}")
         table.add_row("Redshift width", f"{self.sigma_z:.2f}")
         table.add_row("Random seed", f"{self.seed}")
@@ -320,16 +321,14 @@ class ExampleCosmicShear(AnalysisBuilder):
     def _create_tracers(
         self, sacc_data: sacc.Sacc, cosmo: pyccl.Cosmology, z_range: np.ndarray
     ) -> tuple[np.ndarray, list[pyccl.WeakLensingTracer]]:
-        """Create tomographic redshift bins and weak lensing tracers.
+        """Create a SACC tracer and a CCL weak-lensing tracer for each bin.
 
-        Generates two tomographic bins with Gaussian redshift distributions
-        centered at different redshifts, representing a typical galaxy survey
-        binning scheme.
+        Use a Gaussian redshift distribution with a different center for each bin.
 
-        :param sacc_data: SACC data object to populate with tracer metadata
-        :param cosmo: CCL cosmology object for tracer calculations
+        :param sacc_data: SACC data object to populate with SACC tracers
+        :param cosmo: CCL cosmology for the weak-lensing projections
         :param z_range: Redshift sampling array
-        :returns: List of CCL WeakLensingTracer objects for theory calculations
+        :returns: Bin centers and CCL WeakLensingTracer objects
         """
         tracers = []
         # Distribute bin centers evenly across redshift range
@@ -355,14 +354,14 @@ class ExampleCosmicShear(AnalysisBuilder):
         tracers: list[pyccl.WeakLensingTracer],
         ell_range: np.ndarray,
     ) -> list[np.ndarray]:
-        """Generate cosmic shear power spectra with realistic noise.
+        """Generate synthetic cosmic shear power spectra.
 
-        Computes theoretical C_ell for all auto and cross-correlations between
-        tomographic bins, adds Gaussian noise, and stores in SACC format.
+        Compute theoretical C_ell for all bin pairs, add independent Gaussian
+        noise scaled by the predictions, and store the noisy values in SACC.
 
-        :param sacc_data: SACC data object to populate with measurements
+        :param sacc_data: SACC data object to populate with synthetic observations
         :param cosmo: CCL cosmology for theoretical predictions
-        :param tracers: List of weak lensing tracers for each redshift bin
+        :param tracers: CCL weak-lensing tracers, one per redshift bin
         :param ell_range: Multipole sampling array
         :returns: List of noise-free theoretical power spectra for covariance
         """
@@ -372,7 +371,7 @@ class ExampleCosmicShear(AnalysisBuilder):
             # Compute theoretical C_ell
             cl_theory = pyccl.angular_cl(cosmo, tracers[i], tracers[j], ell_range)
 
-            # Add realistic noise
+            # Draw Gaussian noise scaled by the predicted spectrum.
             noise = np.random.normal(size=len(cl_theory)) * self.noise_level * cl_theory
             cl_noisy = cl_theory + noise
 

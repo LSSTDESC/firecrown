@@ -16,7 +16,7 @@ The reasons this software is named Firecrown are now lost to the mists of histor
 
 Firecrown can also be used as a tool inside another framework.
 For example, it is directly used by the DESC forecasting and inference tool [Augur](https://github.com/LSSTDESC/augur).
-Augur uses Firecrown to calculate observations predicted by theory ("theory vectors") and likelihoods for those observations, and from these Augur calculates Fisher matrices.
+Augur uses Firecrown to compute theoretical predictions ("theory vectors") and evaluate likelihoods for forecast data, then uses these results to calculate Fisher matrices.
 Augur can also use Firecrown to create mock data and to run Markov Chain Monte Carlo (MCMC) parameter estimation on those data.
 
 Firecrown currently supports three statistical frameworks: [Cobaya](https://github.com/CobayaSampler/cobaya)[^cobaya], [CosmoSIS](https://github.com/joezuntz/cosmosis)[^cosmosis], and [NumCosmo](https://github.com/NumCosmo/NumCosmo)[^numcosmo].

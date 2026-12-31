@@ -11,7 +11,7 @@ import numpy.typing as npt
 
 
 class DataVector(np.ndarray):
-    """Wrapper for a np.ndarray that represents some observed data values."""
+    """Ordered observed or supplied values for the selected statistic entries."""
 
     @classmethod
     def create(cls, vals: npt.NDArray[np.float64]) -> DataVector:
@@ -34,7 +34,7 @@ class DataVector(np.ndarray):
 
 
 class TheoryVector(np.ndarray):
-    """Wrapper for an np.ndarray that represents a prediction by some theory."""
+    """Ordered predictions corresponding one-for-one to the data vector entries."""
 
     @classmethod
     def create(cls, vals: npt.NDArray[np.float64]) -> TheoryVector:

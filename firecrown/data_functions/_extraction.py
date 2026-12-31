@@ -1,4 +1,4 @@
-"""Data extraction functions for two-point data from SACC files."""
+"""Extract two-point measurements from SACC objects."""
 
 import sacc
 
@@ -20,10 +20,11 @@ def extract_all_harmonic_data(
     allowed_data_type: None | list[str] = None,
     normalize: bool = True,
 ) -> list[TwoPointMeasurement]:
-    """Extract the two-point function metadata and data from a sacc file.
+    """Extract harmonic-space SACC measurements.
 
-    :param sacc_data: The SACC file containing the data.
-    :param allow_mixed_types: Whether to allow mixed tracer types.
+    :param sacc_data: The SACC object containing the measurements and covariance.
+    :param allow_mixed_types: Whether a SACC tracer may be associated with more
+        than one measurement type.
     :param allowed_data_type: List of allowed data types to extract.
     :param normalize: If True, normalize the window function weights to sum to 1.
     :returns: A list of TwoPointMeasurement objects.
@@ -77,7 +78,7 @@ def extract_all_real_data(
     allow_mixed_types: bool = False,
     allowed_data_type: None | list[str] = None,
 ) -> list[TwoPointMeasurement]:
-    """Extract the two-point function metadata and data from a sacc file."""
+    """Extract real-space SACC measurements."""
     if sacc_data.covariance is None or sacc_data.covariance.dense is None:
         raise ValueError("The SACC object does not have a dense covariance matrix.")
 

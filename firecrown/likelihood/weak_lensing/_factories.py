@@ -36,8 +36,8 @@ class MultiplicativeShearBiasFactory(BaseModel):
     def create(self, bin_name: str) -> MultiplicativeShearBias:
         """Create a MultiplicativeShearBias object.
 
-        :param tomographic_bin: The inferred galaxy redshift distribution for
-            the created MultiplicativeShearBias object.
+        :param bin_name: The SACC tracer name for the created
+            MultiplicativeShearBias object.
         :returns: The created MultiplicativeShearBias object.
         """
         return MultiplicativeShearBias(bin_name)
@@ -65,8 +65,8 @@ class LinearAlignmentSystematicFactory(BaseModel):
     def create(self, bin_name: str) -> LinearAlignmentSystematic:
         """Create a LinearAlignmentSystematic object.
 
-        :param tomographic_bin: The inferred galaxy redshift distribution for
-            the created LinearAlignmentSystematic object.
+        :param bin_name: The SACC tracer name for the created
+            LinearAlignmentSystematic object.
         :returns: The created LinearAlignmentSystematic object.
         """
         return LinearAlignmentSystematic(bin_name)
@@ -93,8 +93,8 @@ class TattAlignmentSystematicFactory(BaseModel):
     def create(self, bin_name: str) -> TattAlignmentSystematic:
         """Create a TattAlignmentSystematic object.
 
-        :param tomographic_bin: The inferred galaxy redshift distribution for
-            the created TattAlignmentSystematic object.
+        :param bin_name: The SACC tracer name for the created
+            TattAlignmentSystematic object.
         :returns: The created TattAlignmentSystematic object.
         """
         return TattAlignmentSystematic(bin_name, self.include_z_dependence)
@@ -164,7 +164,7 @@ class WeakLensingFactory(BaseModel):
         ]
 
     def create(self, tomographic_bin: ProjectedField) -> WeakLensing:
-        """Create a WeakLensing object with the given tracer name and scale."""
+        """Create a WeakLensing Source from projected-field metadata."""
         assert isinstance(tomographic_bin, TomographicBin)
         inferred_zdist_id = id(tomographic_bin)
         if inferred_zdist_id in self._cache:
@@ -187,7 +187,7 @@ class WeakLensingFactory(BaseModel):
         self,
         sacc_tracer: str,
     ) -> WeakLensing:
-        """Create an WeakLensing object with the given tracer name and scale."""
+        """Create a WeakLensing Source from a SACC tracer name."""
         sacc_tracer_id = hash(sacc_tracer)  # Improve this
         if sacc_tracer_id in self._cache:
             return self._cache[sacc_tracer_id]

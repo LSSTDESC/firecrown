@@ -29,7 +29,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_file = os.path.expandvars(params.get_string("sacc_file"))
     sacc_data = load_sacc_data(sacc_file)
 
-    # Create IA systematic using halo model
+    # Use the halo-model prescription for intrinsic alignment.
     ia_systematic = wl.HMAlignmentSystematic()
 
     # Create weak lensing source with photo-z shift and halo model IA

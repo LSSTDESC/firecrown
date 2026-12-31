@@ -50,9 +50,9 @@ def make_two_point_xy(
     tracer_names: mdt.TracerNames,
     data_type: str,
 ) -> mdt.TwoPointXY:
-    """Build a mdt.TwoPointXY object from the inferred galaxy z distributions.
+    """Build a mdt.TwoPointXY object from projected-field descriptors.
 
-    The mdt.TwoPointXY object is built from the inferred galaxy z distributions,
+    The mdt.TwoPointXY object is built from the projected-field descriptors,
     the data type, and the tracer names.
 
     :param projected_fields_dict: a dictionary of projected fields.
@@ -69,9 +69,7 @@ def make_two_point_xy(
         pf1 = projected_fields_dict[tracer_names[0]]
         pf2 = projected_fields_dict[tracer_names[1]]
     except KeyError as e:
-        raise ValueError(
-            f"Tracer '{e.args[0]}' not found in inferred galaxy z distributions."
-        ) from e
+        raise ValueError(f"No projected field named '{e.args[0]}'.") from e
 
     if (a not in pf1.measurements) or (b not in pf2.measurements):
         if (a in pf2.measurements) and (b in pf1.measurements):

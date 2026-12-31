@@ -4,7 +4,7 @@ This package provides generators for creating various types of metadata used in
 Firecrown analyses. It includes:
 
 - Two-point statistics generators for creating ell and theta values
-- Inferred galaxy redshift distribution generators for LSST surveys
+- Galaxy redshift distribution generators for LSST surveys
 
 Public API
 ----------
@@ -19,11 +19,11 @@ These classes and functions generate ell and theta values for two-point statisti
 - generate_ells_cells: Generate ells and Cells from configuration
 - generate_reals: Generate theta and xi values from configuration
 
-Inferred Galaxy Redshift Distributions
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-These classes generate inferred galaxy redshift distributions for LSST:
+Galaxy Redshift Distributions
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+These classes generate galaxy redshift distributions for LSST:
 
-- ZDistLSSTSRD: LSST inferred galaxy redshift distributions
+- ZDistLSSTSRD: LSST galaxy redshift distributions
 - ZDistLSSTSRDBin: Single bin configuration for LSST redshift distributions
 - ZDistLSSTSRDBinCollection: Collection of bins for LSST redshift distributions
 - LinearGrid1D: 1D linear grid generator
@@ -54,7 +54,7 @@ Type Definitions
 """
 
 # Two-point statistics generators
-# Inferred galaxy redshift distribution generators
+# Galaxy redshift distribution generators
 from ._inferred_galaxy_zdist import (
     LSST_Y1_LENS_HARMONIC_BIN_COLLECTION,
     LSST_Y1_SOURCE_HARMONIC_BIN_COLLECTION,
@@ -105,14 +105,14 @@ __all__ = [
     "generate_bin_centers",
     "generate_ells_cells",
     "generate_reals",
-    # Inferred galaxy zdist - Core classes
+    # Galaxy redshift distribution - Core classes
     "ZDistLSSTSRD",
     "ZDistLSSTSRDBin",
     "ZDistLSSTSRDBinCollection",
     "LinearGrid1D",
     "RawGrid1D",
     "Grid1D",
-    # Inferred galaxy zdist - Type definitions
+    # Galaxy redshift distribution - Type definitions
     "BinsType",
     "ZDistLSSTSRDOpt",
     # Year 1 constants

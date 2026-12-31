@@ -117,7 +117,7 @@ def test_two_point_theory_with_ell_or_theta_config() -> None:
 
 
 def test_two_point_theory_with_tracers() -> None:
-    """Test TwoPointTheory initialization with explicit tracer names."""
+    """Test TwoPointTheory initialization with explicit SACC tracer names."""
     source1 = Mock()
     source2 = Mock()
     tracers = TracerNames("tracer_1", "tracer_2")

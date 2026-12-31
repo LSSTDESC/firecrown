@@ -17,13 +17,10 @@ from firecrown.utils import YAMLSerializable
 
 @dataclass(frozen=True, kw_only=True)
 class TwoPointMeasurement(YAMLSerializable):
-    """Class defining the data for a two-point measurement.
+    """Values and structural metadata for an extracted two-point SACC measurement.
 
-    The class used to store the data for a two-point function measured on a sphere.
-
-    This includes the measured two-point function, their indices in the covariance
-    matrix and the name of the covariance matrix. The corresponding metadata is also
-    stored.
+    This includes the sequence of measured or supplied values, their covariance
+    indices, and the covariance identifier, but not the covariance matrix itself.
     """
 
     data: npt.NDArray[np.float64]
@@ -59,9 +56,9 @@ class TwoPointMeasurement(YAMLSerializable):
         )
 
     def is_real(self) -> bool:
-        """Check if the metadata is real."""
+        """Check whether the measurement is in real space."""
         return isinstance(self.metadata, TwoPointReal)
 
     def is_harmonic(self) -> bool:
-        """Check if the metadata is harmonic."""
+        """Check whether the measurement is in harmonic space."""
         return isinstance(self.metadata, TwoPointHarmonic)

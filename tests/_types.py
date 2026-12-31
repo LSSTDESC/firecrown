@@ -1,6 +1,7 @@
 """Shared types for test fixtures.
 
-Expected arrays retain the inputs supplied to SACC, or copies of those inputs.
+SACC fixture expectations retain the inputs supplied to SACC, or copies of
+those inputs, for comparison with extracted results.
 """
 
 from dataclasses import dataclass
@@ -16,10 +17,10 @@ from firecrown.metadata_types import TracerNames
 
 @dataclass(frozen=True, kw_only=True)
 class SampledRedshiftDistribution:
-    """Sampled redshift coordinates and unnormalized number density.
+    """Sampled redshift coordinates and an unnormalized redshift distribution.
 
     :param z: Sampled redshift coordinates.
-    :param dndz: Number-density values on the redshift grid; not normalized.
+    :param dndz: Values of dN/dz on the redshift grid; not normalized.
     """
 
     z: npt.NDArray[np.float64]
@@ -39,7 +40,7 @@ class SaccGalaxyDistributionFixture:
 
 
 # Harmonic and real-space cross-bin records have distinct types because they
-# represent different physical observables. Their shared fields can evolve
+# hold different types of two-point measurements. Their shared fields can evolve
 # independently as fixture values become more physically realistic.
 @dataclass(frozen=True, kw_only=True)
 class SaccHarmonicCrossBinFixture:
@@ -59,7 +60,7 @@ class SaccHarmonicCrossBinFixture:
 
 @dataclass(frozen=True, kw_only=True)
 class SaccRealCrossBinFixture:
-    """Real cross-bin SACC data and expected redshift distributions.
+    """Real-space cross-bin SACC data and expected redshift distributions.
 
     Both tracer distributions share their original redshift coordinate array,
     but retain distinct unnormalized number densities. No measurement metadata
@@ -113,7 +114,7 @@ class RealAngularCorrelation:
 
 @dataclass(frozen=True, kw_only=True)
 class SaccGalaxyRealFixture:
-    """Real SACC data with named expected distributions and correlations.
+    """Real-space SACC data with named expected distributions and correlations.
 
     :param sacc_data: SACC data used by production extraction and construction.
     :param distributions: Redshift distributions keyed by tracer name.
@@ -147,11 +148,12 @@ class WindowedAngularPowerSpectrum:
 
 @dataclass(frozen=True, kw_only=True)
 class SaccGalaxyWindowedFixture:
-    """Windowed SACC data with named expected distributions and spectra.
+    """Windowed SACC data with named expected distributions and bandpowers.
 
     :param sacc_data: SACC data used by production extraction and construction.
     :param distributions: Redshift distributions keyed by tracer name.
-    :param spectra: Windowed spectra keyed by ordered tracer names and data type.
+    :param spectra: Bandpowers and windows keyed by ordered SACC tracer names
+        and data type.
     """
 
     sacc_data: sacc.Sacc

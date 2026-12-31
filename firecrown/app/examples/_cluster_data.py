@@ -339,8 +339,8 @@ def stack_profiles(
 ) -> StackedProfiles:
     """Compute NFW DeltaSigma and reduced shear profiles stacked in each bin.
 
-    Every cluster has concentration :data:`PROFILE_CONCENTRATION` and sources
-    following the CLMM default redshift distribution.
+    The model uses concentration :data:`PROFILE_CONCENTRATION` for every cluster
+    and the CLMM default redshift distribution for the source galaxies.
 
     :param catalog: Simulated cluster catalog
     :param binned: Redshift and richness binning of the catalog

@@ -120,9 +120,7 @@ class TrivialSourceGalaxy(SourceGalaxy[TrivialSourceGalaxyArgs]):
 def test_trivial_tracer_construction(empty_pyccl_tracer: pyccl.Tracer) -> None:
     trivial = Tracer(empty_pyccl_tracer)
     assert trivial.ccl_tracer is empty_pyccl_tracer
-    # If we have not assigned a name through the initializer, the name of the resulting
-    # Tracer object is the class name of the :class:`pyccl.Tracer` that was used to
-    # create it.
+    # By default the Firecrown Tracer's component name is the wrapped CCL class name.
     assert trivial.tracer_name == "Tracer"
     # If we have not supplied a field, and have not supplied a tracer_name, then the
     # field is "delta_matter".
@@ -984,7 +982,7 @@ def test_nc_speczfog_from_yaml(
     kernel: str,
     transform: FogTransform,
 ) -> None:
-    """Check the C_ells of a source with RSD and FoG created from YAML."""
+    """Check the C_ells of a Source with RSD and FoG created from YAML."""
     factory = base_model_from_yaml(
         nc.NumberCountsFactory,
         f"""
