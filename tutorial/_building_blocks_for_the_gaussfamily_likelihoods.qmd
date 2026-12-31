@@ -13,7 +13,8 @@ Because they refer into the same covariance matrix, a `Statistic` is not indepen
 `Statistic`s may also use components that model systematic effects in the prediction.
 
 The class `firecrown.likelihood.TwoPoint` is a statistic that represents a two-point function.
-A `TwoPoint` object has two `Source`s, each associated with exactly one SACC tracer name.
+A `TwoPoint` object has two `Source`s, each with a single name.
+When a `Source` reads its inputs from SACC, that name identifies a SACC tracer.
 To calculate an autocorrelation, use the same `Source` twice.
 Each `Source` describes a projected observable and produces one or more Firecrown `Tracer`s, each of which wraps a CCL tracer ([`pyccl.Tracer`](https://ccl.readthedocs.io/en/latest/api/pyccl.tracers.html#pyccl.tracers.Tracer)).[^tracer]
 

@@ -612,21 +612,27 @@ class SourceSystematic(Updatable):
 
 
 class Source(Updatable):
-    """Model component associated with one SACC tracer name.
+    """Model component for one projected observable.
 
     A Source describes a projected observable and creates one or more Firecrown
     ``Tracer`` objects. Unlike a Statistic, it does not supply the data vector
     or compute the theory vector.
+
+    Each Source has a single name, ``sacc_tracer``, which prefixes its
+    parameters. When the Source reads its inputs from SACC, this is the name of
+    a SACC tracer. A Source built from a projected-field descriptor needs no
+    SACC file.
     """
 
     cosmo_hash: None | int
     tracers: Sequence[Tracer]
 
     def __init__(self, sacc_tracer: str) -> None:
-        """Create a Source object associated with the named SACC tracer.
+        """Create a Source object with the given name.
 
-        :param sacc_tracer: The SACC tracer name. This is used
-            as a prefix for its parameters.
+        :param sacc_tracer: The name of the Source, used as a prefix for its
+            parameters. It identifies a SACC tracer when inputs are read from
+            SACC.
         """
         super().__init__(parameter_prefix=sacc_tracer)
         self.sacc_tracer = sacc_tracer

@@ -27,7 +27,8 @@ A source-argument object encapsulates the information used by a `Source` to crea
 A `SourceSystematic` object modifies a source-argument object in some way.
 `Source` objects such as `NumberCounts`, `WeakLensing`, and `CMBConvergence` require configuration details, calibration inputs, and model parameters.
 
-In Firecrown, each `Source` is associated with one SACC tracer name and describes a projected observable for a two-point statistic.
+In Firecrown, each `Source` has a single name and describes a projected observable for a two-point statistic.
+When a `Source` reads its inputs from SACC, that name identifies a SACC tracer.
 Examples of these observables include galaxy number density, weak-lensing shear, and CMB lensing convergence.
 The `Source` creates Firecrown `Tracer` objects that wrap Core Cosmology Library (CCL) tracers for computing predictions; it does not supply the measured values of the statistic.
 For more, visit the [introductory article](intro_article.qmd).

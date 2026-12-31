@@ -71,7 +71,7 @@ format:
 
 ## Building blocks for `TwoPoint` statistics
 
--   `Source`: associated with one SACC tracer name; creates one or more Firecrown `Tracer`s.
+-   `Source`: has a single name (a SACC tracer name when reading from SACC); creates one or more Firecrown `Tracer`s.
     -   Firecrown `Tracer`: wraps a CCL tracer (`pyccl.Tracer`) with a tracer component name and optional modeling information.
         [Caution]{.alert}: this code currently contains some features that are nowhere used.
 	We are working on simplification of this code.

@@ -33,7 +33,8 @@ Each *statistic* supplies its data vector, computes the corresponding theory vec
 Users have the flexibility to either implement their own statistics objects or utilize existing ones already available within Firecrown.
 For instance, in the case of constructing a likelihood based on a two-point function, Firecrown provides pre-existing classes that represent such entities, readily accessible for utilization.
 A `TwoPoint` statistic uses two `Source` components, one for each projected observable. An autocorrelation can use the same `Source` twice.
-Each `Source` is associated with one SACC tracer name and creates one or more Firecrown `Tracer` objects that wrap the CCL tracers used in the prediction.
+Each `Source` has a single name and creates one or more Firecrown `Tracer` objects that wrap the CCL tracers used in the prediction.
+When a `Source` reads its inputs from SACC, that name identifies a SACC tracer.
 
 A *systematic* is an effect represented in the model because it changes the relation between the inferred observable and its idealized theoretical counterpart.
 A *modeling choice* is an assumption or prescription used to make the prediction. For example, redshift calibration bias is a systematic; representing it as a shift of the redshift distribution $dN/dz$ is a modeling choice.
