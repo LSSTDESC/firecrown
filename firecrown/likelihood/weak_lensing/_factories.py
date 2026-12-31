@@ -35,8 +35,8 @@ class MultiplicativeShearBiasFactory(BaseModel):
     def create(self, bin_name: str) -> MultiplicativeShearBias:
         """Create a MultiplicativeShearBias object.
 
-        :param tomographic_bin: The inferred galaxy redshift distribution for
-            the created MultiplicativeShearBias object.
+        :param bin_name: The SACC tracer name for the created
+            MultiplicativeShearBias object.
         :returns: The created MultiplicativeShearBias object.
         """
         return MultiplicativeShearBias(bin_name)
@@ -64,8 +64,8 @@ class LinearAlignmentSystematicFactory(BaseModel):
     def create(self, bin_name: str) -> LinearAlignmentSystematic:
         """Create a LinearAlignmentSystematic object.
 
-        :param tomographic_bin: The inferred galaxy redshift distribution for
-            the created LinearAlignmentSystematic object.
+        :param bin_name: The SACC tracer name for the created
+            LinearAlignmentSystematic object.
         :returns: The created LinearAlignmentSystematic object.
         """
         return LinearAlignmentSystematic(bin_name)
@@ -92,8 +92,8 @@ class TattAlignmentSystematicFactory(BaseModel):
     def create(self, bin_name: str) -> TattAlignmentSystematic:
         """Create a TattAlignmentSystematic object.
 
-        :param tomographic_bin: The inferred galaxy redshift distribution for
-            the created TattAlignmentSystematic object.
+        :param bin_name: The SACC tracer name for the created
+            TattAlignmentSystematic object.
         :returns: The created TattAlignmentSystematic object.
         """
         return TattAlignmentSystematic(bin_name, self.include_z_dependence)
