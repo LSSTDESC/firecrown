@@ -33,7 +33,7 @@ At the top of the hierarchy is the [[data_types|TwoPointMeasurement]], which inc
 This layered structure allows for flexible modeling and reuse of components, avoiding duplication and enabling a clear separation between metadata, data layout, and measured values.
 
 The framework described so far defines dataclasses for representing metadata and measured values.
-In the factory workflow, a [[likelihood|TwoPoint]] statistic computes a theory vector and can supply a data vector to a likelihood if measurement data are attached.
+In the factory workflow, a [[likelihood|TwoPoint]] statistic computes a theory vector and can supply a data vector and covariance indices to a likelihood if measurement data are attached.
 It can be constructed from a measurement layout ([[metadata_types|TwoPointHarmonic]] or [[metadata_types|TwoPointReal]]) or a full [[data_types|TwoPointMeasurement]], using modeling choices such as prescriptions for galaxy bias and intrinsic alignment.
 Multiple [[likelihood|TwoPoint]] instances can be constructed from the same layout with different model choices.
 While this can be done manually, the [[likelihood|TwoPointFactory]] automates the creation of [[likelihood|TwoPoint]] objects from either layout or measurement objects.

@@ -1,20 +1,16 @@
 {{< include _definitions.qmd >}}
 
-For Gauss family likelihoods, we have the base class `GaussFamily`.
-This is an abstract class that provides several features:
-
+For Gauss family likelihoods, we have the abstract base class `GaussFamily`.
 `GaussFamily` subclasses include `ConstGaussian` and `StudentT`.
 `ConstGaussian` implements a multivariate Gaussian likelihood with a covariance matrix that is constant (meaning that the covariance matrix does not vary with the cosmology, nor with any sampled parameters of the models in the `ModelingTools`.)
 
 For any `GaussFamily` likelihood, one must have one or more `Statistic`s.
 `Statistic` is an abstract base class for components such as `TwoPoint`, `Supernova`, and the binned-cluster statistics.
 A `Statistic` supplies a *data vector* and computes a *theory vector* with one theoretical prediction per data entry at the specified model parameter values.
-A `Statistic` is responsible for reading its data from a `sacc.Sacc` object.
-A `Statistic` also has indices that are used to identify what blocks of covariance matrices in the `sacc.Sacc` object will be read.
-A given `sacc.Sacc` object may contain information from observations in many bins, but only those indicated by the indices in a `Statistic` will be read.
+When configured for likelihood evaluation, a `Statistic` also carries the indices locating its data-vector entries in the covariance matrix (typically the positions of its data points in a `sacc.Sacc` object, obtained either through `read` or from extracted measurements).
+A `sacc.Sacc` object may contain data points for many observables and bins, and a `Statistic` does not own the covariance matrix itself; instead, `GaussFamily` uses the combined indices from all of its `Statistic` objects to extract and reorder the joint covariance matrix for the likelihood—including the cross-covariances between different `Statistic` objects.
+Because they refer into the same covariance matrix, a `Statistic` is not independent of its enclosing `GaussFamily` likelihood, and multiple `Statistic` objects in the same likelihood are coupled through that shared covariance.
 `Statistic`s may also use components that model systematic effects in the prediction.
-All `GaussFamily` likelihoods have an implementation of the `read` method that reads data covariance information from the provided `sacc.Sacc` object.
-These likelihoods use the indices from all of its (possibly many) `Statistic`s to build the covariance matrix for the likelihood.
 
 The class `firecrown.likelihood.TwoPoint` is a statistic that represents a two-point function.
 A `TwoPoint` object has two `Source`s, each associated with exactly one SACC tracer name.

@@ -366,10 +366,17 @@ class StatisticUnreadError(RuntimeError):
 class Statistic(Updatable):
     """The abstract base class for Firecrown statistic components.
 
-    A statistic supplies the observed or supplied values for an observable or a
-    statistical summary of one or more observables in a :class:`DataVector`.
-    Given a :class:`ModelingTools` object, it computes the corresponding
-    :class:`TheoryVector`, with one prediction per data entry in the same order.
+    A statistic represents an observable or a statistical summary of one or
+    more observables. When configured for use in a :class:`GaussFamily`
+    likelihood, it supplies its observed or supplied values in a
+    :class:`DataVector`, computes the corresponding :class:`TheoryVector` with
+    one prediction per data entry in the same order, and records covariance
+    indices (``sacc_indices``) locating those entries in the likelihood's
+    shared covariance matrix.
+
+    A :class:`Statistic` does not own the covariance matrix; multiple
+    statistics in the same :class:`GaussFamily` likelihood are coupled through
+    their shared covariance matrix and cross-covariances.
     """
 
     def __init__(self, parameter_prefix: None | str = None):

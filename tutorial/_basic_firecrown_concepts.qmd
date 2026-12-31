@@ -29,7 +29,7 @@ Firecrown includes multivariate Gaussian and Student's t likelihoods in this fam
 
 To evaluate a Gauss family likelihood, you need a *data vector* (the ordered observed or supplied values $x_i$), a *theory vector* (the one-for-one predictions $\mu_i$), and a covariance matrix $\widetilde{C} = \widetilde{M}^{-1}$.
 The data vector and covariance matrix are typically obtained from a SACC file.
-Each *statistic* supplies its data vector and computes the corresponding theory vector.
+Each *statistic* supplies its data vector, computes the corresponding theory vector, and carries the indices locating its entries in the likelihood's shared covariance matrix (coupling multiple statistics through their cross-covariances).
 Users have the flexibility to either implement their own statistics objects or utilize existing ones already available within Firecrown.
 For instance, in the case of constructing a likelihood based on a two-point function, Firecrown provides pre-existing classes that represent such entities, readily accessible for utilization.
 A `TwoPoint` statistic uses two `Source` components, one for each projected observable. An autocorrelation can use the same `Source` twice.

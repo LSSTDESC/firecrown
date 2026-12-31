@@ -37,7 +37,7 @@ _Avoid_: systematic
 A likelihood based on the chi-squared discrepancy between a data vector and a theory vector, with their difference weighted by the inverse covariance. Examples include the multivariate Gaussian and Student's t likelihoods used in Firecrown.
 
 **Statistic**:
-A Firecrown model component that supplies a data vector and computes the corresponding theory vector for an observable or a statistical summary of one or more observables. Examples include a supernova apparent magnitude, a binned cluster count, a binned cluster shear profile, and a two-point correlation.
+A Firecrown model component representing an observable or a statistical summary of one or more observables, such as a supernova apparent magnitude, a binned cluster count, a binned cluster shear profile, or a two-point correlation. When configured for likelihood evaluation, a `Statistic` supplies its data vector, computes the corresponding theory vector in the same order, and carries the indices locating its entries in the covariance matrix. Because the covariance matrix belongs to the enclosing Gauss family likelihood rather than the `Statistic`, a `Statistic` is not independent of that likelihood, and multiple `Statistic` objects in the same likelihood are coupled through their shared covariance matrix and cross-covariances. Both the likelihood and its statistics are typically initialized from the same SACC object, whose data-point positions define those covariance indices.
 
 **Data vector**:
 The ordered observed or supplied values for the selected statistic entries.

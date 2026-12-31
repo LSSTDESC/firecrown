@@ -117,10 +117,13 @@ def enforce_states(
 class GaussFamily(Likelihood, ABC):
     """Base class for likelihoods based on a chi-squared discrepancy.
 
-    The constituent statistics supply the data vector and compute the theory
-    vector in the same order. The inverse covariance weights their difference
-    in the chi-squared calculation. Subclasses implement compute_loglike to
-    specify the likelihood form.
+    The constituent statistics supply their data vectors, compute their theory
+    vectors in the same order, and carry SACC indices locating their entries in
+    the input covariance matrix. ``GaussFamily`` owns the joint covariance
+    matrix, assembling and reordering it from all constituent statistics'
+    indices so cross-covariances between statistics are preserved, and weights
+    the data-theory residual by its inverse in the chi-squared calculation.
+    Subclasses implement ``compute_loglike`` to specify the likelihood form.
 
     GaussFamily (and all classes that inherit from it) must follow these rules
     for the order of method calls.

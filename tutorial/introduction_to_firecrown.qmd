@@ -60,9 +60,10 @@ format:
 
 ## Building blocks for `GaussFamily` likelihoods
 
--   Statistics: supply ordered observed or supplied values (a *data vector*) and compute one prediction per entry (a *theory vector*) at specified model parameter values.
+-   Statistics: supply ordered observed or supplied values (a *data vector*), compute one prediction per entry (a *theory vector*) at specified model parameter values, and carry covariance indices (`sacc_indices`) into the `GaussFamily` likelihood's shared covariance matrix.
     -   `get_data_vector() -> DataVector`
     -   `compute_theory_vector(tools: ModelingTools) -> TheoryVector`
+    -   Multiple statistics in a `GaussFamily` likelihood are coupled through that shared covariance matrix and its cross-covariances.
     -   May use components that model systematic effects.
 -   Two point statistics: represented by class `TwoPoint`
     -   Uses two `Source`s to predict a correlation of their projected observables.
