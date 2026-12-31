@@ -878,8 +878,8 @@ def use_source_factory(
     """Apply the factory to the projected-field descriptor."""
     if measurement not in tomographic_bin.measurements:
         raise ValueError(
-            f"Measurement {measurement} not found in inferred galaxy redshift "
-            f"distribution {tomographic_bin.bin_name}!"
+            f"Measurement {measurement} not available for projected field "
+            f"'{tomographic_bin.bin_name}'."
         )
 
     source_factory = tp_factory.get_factory(measurement, tomographic_bin.type_source)

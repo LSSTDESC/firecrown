@@ -683,9 +683,6 @@ def test_raise_with_two_bins_same_name() -> None:
     )
     with pytest.raises(
         ValueError,
-        match=re.escape(
-            "Duplicate inferred galaxy z distribution bin "
-            "names found: ['bin_1', 'bin_2']"
-        ),
+        match=re.escape("Duplicate projected field names found: ['bin_1', 'bin_2']"),
     ):
         _ = make_all_photoz_bin_combinations([bin1, bin1, bin2, bin2, bin3])

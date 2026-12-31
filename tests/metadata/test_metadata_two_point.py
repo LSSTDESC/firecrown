@@ -1012,8 +1012,7 @@ def test_make_two_point_xy_missing_tracer_zdist() -> None:
         make_two_point_xy(tomographic_dict, tracer_names, data_type)
 
     error_msg = str(exc_info.value)
-    assert "shear_bin_1" in error_msg
-    assert "not found in inferred galaxy z distributions" in error_msg
+    assert "No projected field named 'shear_bin_1'" in error_msg
 
 
 def test_make_two_point_xy_missing_x_measurement() -> None:

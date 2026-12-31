@@ -69,9 +69,7 @@ def make_two_point_xy(
         pf1 = projected_fields_dict[tracer_names[0]]
         pf2 = projected_fields_dict[tracer_names[1]]
     except KeyError as e:
-        raise ValueError(
-            f"Tracer '{e.args[0]}' not found in inferred galaxy z distributions."
-        ) from e
+        raise ValueError(f"No projected field named '{e.args[0]}'.") from e
 
     if (a not in pf1.measurements) or (b not in pf2.measurements):
         if (a in pf2.measurements) and (b in pf1.measurements):
