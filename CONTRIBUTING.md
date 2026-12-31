@@ -16,6 +16,9 @@ We recommend using `conda` (or `mamba`/`miniforge`) to manage your development e
 2. **Create and activate the environment:**
 
    ```bash
+   # On macOS, prefix the next command with
+   #     MAKEFLAGS=SFFLAGS=-dynamiclib PIP_NO_CACHE_DIR=1
+   # or isitgr may be installed with a Linux library that cannot be loaded.
    conda env create --name firecrown_developer --file environment.yml
    conda activate firecrown_developer
    ```

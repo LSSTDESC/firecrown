@@ -80,6 +80,27 @@ Because the CI system is typically using the newest environment available, devel
     # And finally make an editable (developer) installation of firecrown into the conda environment
     python -m pip install --no-deps --editable ${PWD}
 
+Building ``isitgr`` on macOS
+----------------------------
+
+On macOS, replace the ``conda env create`` command above with:
+
+.. code:: bash
+
+    MAKEFLAGS=SFFLAGS=-dynamiclib PIP_NO_CACHE_DIR=1 \
+        conda env create --name firecrown_developer --file firecrown/environment.yml
+
+``isitgr`` is built from source, and by default links ``libgomp`` statically, which conda-forge's gfortran 15 and newer do not provide.
+The failed build is not reported: a Linux library shipped with the ``isitgr`` sources is installed instead, and importing ``pyccl`` then fails with ``slice is not valid mach-o file``.
+``MAKEFLAGS`` makes the build link dynamically, and ``PIP_NO_CACHE_DIR`` stops ``pip`` from reusing a broken package that it cached earlier.
+
+To repair an existing environment, activate it and run:
+
+.. code:: bash
+
+    python -m pip cache remove isitgr
+    MAKEFLAGS=SFFLAGS=-dynamiclib python -m pip install --no-cache-dir --force-reinstall --no-deps isitgr
+
 Worktrunk worktrees
 ===================
 
@@ -90,6 +111,11 @@ In Firecrown, using Worktrunk is optional; the workflow described below can also
 New worktrees created with ``wt switch`` run ``tools/create-worktree-environment`` as a blocking pre-start hook.
 It installs the branch-local Python 3.14 lockfile into ``.conda-env``, configures ``CSL_DIR`` for that environment, builds the CosmoSIS Standard Library, and installs Firecrown in editable mode.
 This requires ``conda``, ``conda-lock``, and ``git``; the lockfile currently supports ``linux-64`` and ``osx-arm64``.
+On macOS the script applies the ``isitgr`` build settings described above.
+If ``isitgr`` cannot be imported after installation, the script stops; run it again to rebuild the environment.
+
+The hook does not run for a worktree created with ``git worktree add``.
+In that case, run ``./tools/create-worktree-environment`` from the root of the new worktree.
 
 To use the worktree environment without activating it, run commands with ``conda run --prefix .conda-env COMMAND``.
 Alternatively, activate it using ``conda activate ./.conda-env`` from the worktree root.
