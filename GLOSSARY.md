@@ -48,7 +48,7 @@ The ordered theoretical predictions corresponding one-for-one to the entries of 
 ### 1.3 Galaxy Samples and Two-Point Measurements
 
 **Source**:
-A Firecrown model component associated with one SACC tracer name that describes a projected observable and creates one or more Firecrown `Tracer` objects for a two-point statistic. A galaxy sample is a population the component can describe, not the component itself.
+A Firecrown model component that defines the modeling recipe—calibration inputs, modeling choices, and systematics—for one projected observable in a two-point auto- or cross-correlation, producing one or more Firecrown `Tracer` objects (and an overall scale) for a `TwoPoint` statistic. A `Source` is distinct from both the physical population it describes (such as a galaxy sample) and the two-point data layout (angular coordinates, window functions, measured values, and covariance indices), and the same `Source` can be shared across multiple two-point statistics. Each `Source` carries a single name that prefixes its parameters and links it to its inputs: in the direct SACC-reading workflow, that name identifies the SACC tracer from which any tracer-level calibration inputs are read and pairs with another `Source` name to locate two-point entries in the SACC file; in the dataclass and factory workflow, the `Source` is initialized directly from a projected-field descriptor (such as a `TomographicBin` or `CMBLensing`), which may come from SACC or be constructed without a SACC file.
 _Avoid as names for this component_: source galaxy, galaxy sample
 
 **Firecrown `Tracer`**:
