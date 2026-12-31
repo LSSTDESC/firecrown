@@ -162,8 +162,6 @@ These instructions will create a new conda environment containing all the packag
 (Note you may need to scroll down in the listing of instructions.)
 
 ```{.bash}
-# conda env update, when run as suggested, is able to create a new environment, as
-# well as updating an existing environment.
 # On macOS, prefix the next command with
 #     MAKEFLAGS=SFFLAGS=-dynamiclib PIP_NO_CACHE_DIR=1
 # or isitgr may be installed with a Linux library that cannot be loaded.

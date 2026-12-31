@@ -64,8 +64,6 @@ It also makes it easier to keep all of the products in the conda environment con
 
 .. code:: bash
 
-    # conda env update, when run as suggested, is able to create a new environment, as
-    # well as updating an existing environment.
     conda env create --name firecrown_developer --file firecrown/environment.yml
     conda activate firecrown_developer
     # CSL_DIR is defined whenever you activate the conda environment.
@@ -232,28 +230,16 @@ If you installed from a lockfile, run ``./tools/create-worktree-environment`` ag
 It reinstalls the packages only if the lockfile has changed.
 
 The rest of this section applies to an environment created from ``environment.yml``.
-Because not all of the products upon which Firecrown depends are installed with `conda` the instructions to update your environment have several steps.
-The order of these steps is important.
-If you get any errors regarding missing packages from the `pip` step, please try installing those packages with `conda` and then repeat the `pip` step.
-Please also file an issue in the GitHub issue tracker describing the failure.
+The most reliable way to update it is to remove it and install it again.
+First get the latest ``environment.yml``, then remove the environment:
 
 .. code:: bash
 
-    
-    # Update the packages installed with conda
-    # Make sure you have the firecrown_developer environment active.
-    conda update --all
-    
-    # Update the pip-installed products.
-    # The --no-deps flag is critical to avoid accidentally installing new packages
-    # with pip (rather than with conda).
-    python -m pip install --upgrade --no-deps autoclasstoc cobaya pygobject-stubs
-    # Rebuild the CSL
-    pushd ${CSL_DIR}
-    # Optionally, you may want to update to the newest version of the CSL
-    # To do so, use the following:
-    #      git pull
-    source ${CONDA_PREFIX}/bin/cosmosis-configure
-    make
-    # Move back to the firecrown repository
-    popd
+    cd /path/to/firecrown
+    git pull
+    conda deactivate
+    conda env remove --name firecrown_developer
+    cd ..
+
+Then repeat the commands given above for installation using ``environment.yml``, including the ``isitgr`` settings on macOS.
+This also builds the CosmoSIS Standard Library again, which was removed with the environment.

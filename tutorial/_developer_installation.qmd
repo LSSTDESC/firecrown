@@ -39,8 +39,6 @@ We have found this helps to make sure that only one version of the CSL is associ
 It also makes it easier to keep all of the products in the conda environment consistent when updating is needed.
 
 ```{.bash}
-# conda env update, when run as suggested, is able to create a new environment, as
-# well as updating an existing environment.
 # On macOS, prefix the next command with
 #     MAKEFLAGS=SFFLAGS=-dynamiclib PIP_NO_CACHE_DIR=1
 # or isitgr may be installed with a Linux library that cannot be loaded.
