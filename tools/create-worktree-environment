@@ -23,8 +23,26 @@ if [[ ! -f "$prefix/conda-meta/history" ]] ||
     # Invalidate completion markers before modifying an existing environment.
     rm -f "$prefix/.firecrown-lockfile" "$prefix/.firecrown-csl-built" \
         "$prefix/.firecrown-editable-installed"
-    conda-lock install --prefix "$prefix" "$lockfile"
+    (
+        # isitgr links libgomp statically on macOS, which conda-forge's
+        # gfortran >=15 does not provide. Its setup.py ignores the failed link
+        # and packages the Linux library shipped in its sdist, so also bypass
+        # pip's cache, which may hold such a wheel.
+        if [[ "$(uname -s)" == Darwin ]]; then
+            export MAKEFLAGS="${MAKEFLAGS:+$MAKEFLAGS }SFFLAGS=-dynamiclib"
+            export PIP_NO_CACHE_DIR=1
+        fi
+        conda-lock install --prefix "$prefix" "$lockfile"
+    )
     cp "$lockfile" "$prefix/.firecrown-lockfile"
+fi
+
+# A failed isitgr build does not fail the installation, so check the result.
+if ! conda run --no-capture-output --prefix "$prefix" python -c 'import isitgr'; then
+    rm -f "$prefix/.firecrown-lockfile"
+    echo "Cannot import isitgr from $prefix." >&2
+    echo "Run this script again to rebuild the environment." >&2
+    exit 1
 fi
 
 conda env config vars set --prefix "$prefix" "CSL_DIR=$csl_dir"
