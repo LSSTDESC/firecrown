@@ -29,7 +29,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
         # Give each source-galaxy bin its own shear calibration parameter.
         mbias = wl.MultiplicativeShearBias(sacc_tracer=f"src{i}")
 
-        # Model photo-z bias by shifting each bin's inferred redshift distribution
+        # Model photo-z bias by shifting each bin's redshift distribution
         # with a separate parameter prefixed by its SACC tracer name.
         wl_pzshift = wl.PhotoZShift(sacc_tracer=f"src{i}")
 

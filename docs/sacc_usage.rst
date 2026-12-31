@@ -22,7 +22,7 @@ types, the conventions described here are tailored to two-point correlations.
 Key Features of SACC:
 
 - **SACC tracers**: Named data-side objects that data points refer to. A SACC
-  tracer may carry calibration or bin metadata, such as an inferred redshift
+  tracer may carry calibration or bin metadata, such as a redshift
   distribution, a CMB map beam, or cluster-bin coordinates. It can also carry
   only its name.
 - **Data Points**: Individual measurement values that refer to SACC tracers by name

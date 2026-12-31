@@ -27,13 +27,13 @@ Bin pair selectors let you express these requirements declaratively, making your
 
 ## Basic Concepts
 
-A [[metadata_types|BinPairSelector]] is applied when creating [[metadata_types|TwoPointXY]] combinations from [[metadata_types|InferredGalaxyZDist]] bins. It determines whether to keep or discard each potential pair.
+A [[metadata_types|BinPairSelector]] is applied when creating [[metadata_types|TwoPointXY]] combinations from [[metadata_types|TomographicBin]] (or other [[metadata_types|ProjectedField]]) descriptors. It determines whether to keep or discard each potential pair.
 
 ### The [[metadata_types|BinPairSelector.keep]] Method
 
 Every selector implements a [[metadata_types|BinPairSelector.keep]] method that takes:
 
-- **`zdist`**: A pair of [[metadata_types|InferredGalaxyZDist]] objects `(bin1, bin2)`
+- **`field_pair`**: A pair of [[metadata_types|ProjectedField]] objects (such as [[metadata_types|TomographicBin]]) `(bin1, bin2)`
 - **`m`**: A pair of [[metadata_types|Measurement]] types `(measurement1, measurement2)`
 
 The method returns `True` to keep the pair, `False` to discard it.
@@ -57,7 +57,7 @@ Firecrown's [[metadata_types|SourceLensBinPairSelector]] selects source-galaxy a
 
 If bin indices provide a meaningful redshift ordering across both samples, combine [[metadata_types|SourceLensBinPairSelector]] with [[metadata_types|NameDiffBinPairSelector]] to select pairs by index difference as a proxy for redshift ordering.
 
-This name-based filter does not check the inferred redshift distributions (`dndz`) or their overlap.
+This name-based filter does not check the redshift distributions (`dndz`) or their overlap.
 
 ::: {.callout-tip}
 ## Naming Conventions for Redshift Ordering
@@ -101,7 +101,7 @@ basic_pairs = make_binned_two_point_filtered(all_bins, basic_selector)
 
 # Add index-based filtering as a proxy for redshift ordering
 # neighbors_diff=[0, 1] means: source_index - lens_index ∈ {0, 1}
-# The filter does not compare inferred redshift distributions
+# The filter does not compare redshift distributions
 redshift_constrained_selector = SourceLensBinPairSelector() & NameDiffBinPairSelector(
     same_name_prefix=False,  # Different prefixes (source vs lens)
     neighbors_diff=[0, 1],   # lens_index ∈ {source_index, source_index - 1}
@@ -945,7 +945,7 @@ print(f"Default 3×2pt: {len(default_pairs)} pairs")
 **Why exclude same-index source-lens pairs?**
 
 - This is the built-in selector's index rule, not a universal analysis requirement.
-- A shared index need not correspond to the same redshift range. Check the inferred redshift distributions for your samples before using this rule.
+- A shared index need not correspond to the same redshift range. Check the redshift distributions for your samples before using this rule.
 :::
 
 #### Tuning for Your Analysis

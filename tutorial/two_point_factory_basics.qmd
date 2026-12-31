@@ -74,8 +74,8 @@ By default, both bins and factories use [[metadata_types|TypeSource.DEFAULT]], s
 
 Before using the factory, it's helpful to understand Firecrown's four-layer metadata hierarchy:
 
-1. **Bin Descriptors** (e.g., [[metadata_types|InferredGalaxyZDist]])
-   - Bin names, redshift grids, inferred redshift distributions, and available measurement types
+1. **Bin Descriptors** (e.g., [[metadata_types|TomographicBin]])
+   - Bin names, redshift grids, redshift distributions, and available measurement types
    - Shared across components for consistency
 
 2. **Bin Pairs** ([[metadata_types|TwoPointXY]])
@@ -97,7 +97,7 @@ There are two primary workflows for obtaining the metadata that the factory need
 
 ### 1. Generate from Scratch
 [Two-Point Generators](two_point_generators.qmd) shows how to:
-- Create [[metadata_types|InferredGalaxyZDist]] bins programmatically
+- Create [[metadata_types|TomographicBin]] bins programmatically
 - Generate LSST-SRD redshift distributions
 - Define systematics factories
 - Build metadata layouts

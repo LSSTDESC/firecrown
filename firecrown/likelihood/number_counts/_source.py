@@ -82,7 +82,7 @@ class NumberCounts(SourceGalaxy[NumberCountsArgs]):
         This is the recommended way to create a NumberCounts object. It creates
         a fully initialized object.
 
-        :param tomographic_bin: the inferred redshift distribution
+        :param tomographic_bin: the tomographic bin descriptor
         :param has_rsd: whether to include RSD in the tracer
         :param derived_scale: whether to include a derived parameter for the scale
             of the tracer

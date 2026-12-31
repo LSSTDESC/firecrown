@@ -66,7 +66,7 @@ The foundation of Firecrown’s two-point framework begins with a description of
 These classes encapsulate the metadata required to define a bin used in cosmological measurements.
 
 A key example is the [[metadata_types|TomographicBin]] class, a descriptor for a galaxy bin.
-Each bin is labeled using a [[metadata_types|TomographicBin.bin_name]] and includes arrays [[metadata_types|TomographicBin.z]] and [[metadata_types|TomographicBin.dndz]] for the redshift grid and the inferred distribution of true redshifts sampled on that grid.
+Each bin is labeled using a [[metadata_types|TomographicBin.bin_name]] and includes arrays [[metadata_types|TomographicBin.z]] and [[metadata_types|TomographicBin.dndz]] for the redshift grid and the redshift distribution sampled on that grid.
 Additionally, it contains a set of available [[metadata_types|Measurement]] types (e.g., [[metadata_types|Galaxies.COUNTS]] or [[metadata_types|Galaxies.SHEAR_T]] for galaxy bins, and [[metadata_types|CMB.CONVERGENCE]] for the CMB descriptor below).[^enumerations]
 It is valid to include multiple measurement types for the same bin, such as galaxy number counts and shear measured on the same galaxy subsample.
 
@@ -101,12 +101,12 @@ display_class_attributes(TomographicBin)
 
 Subclassing [[utils|YAMLSerializable]] enables these objects to be saved to and loaded from YAML files, facilitating configuration and reproducibility.
 The dataclass is *frozen*, indicating that `TomographicBin` objects cannot be modified after creation.
-Modifying an `TomographicBin` object that may be shared between multiple `TwoPoint` objects could lead to unexpected behavior.
+Modifying a `TomographicBin` object that may be shared between multiple `TwoPoint` objects could lead to unexpected behavior.
 It is also marked with *kw_only*, ensuring that only keyword arguments are accepted during construction, thus ensuring that use of the dataclass is mostly self-documenting.
 
 In other tutorials, we explore the following topics:
 
-1. **[Inferred Redshift Distributions](tomographic_bin.qmd)**: A guide to utilizing Firecrown's capabilities to describe galaxy redshift distributions for cosmological analyses.
+1. **[Tomographic Bins](tomographic_bin.qmd)**: A guide to utilizing Firecrown's capabilities to describe galaxy redshift distributions for cosmological analyses.
 
 2. **[Redshift Distribution Generators](inferred_zdist_generators.qmd)**: Demonstrates how to generate [[metadata_types|TomographicBin]] objects from LSST SRD redshift distributions.
 3. **[Redshift Distribution Serialization](inferred_zdist_serialization.qmd)**: Explains how to serialize and deserialize [[metadata_types|TomographicBin]] objects and use the [[generators|ZDistLSSTSRDBin]] and [[generators|ZDistLSSTSRDBinCollection]] generators dataclasses.

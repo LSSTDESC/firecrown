@@ -1137,7 +1137,7 @@ class SourceGalaxy(Source, Generic[_SourceGalaxyArgsT], ABC):
             systematic.read(sacc_data)
 
     def _read(self, sacc_data: sacc.Sacc) -> None:
-        """Read the inferred redshift distribution from the named SACC tracer.
+        """Read the redshift distribution from the named SACC tracer.
 
         All derived classes must call this method in their own `_read` method
         after they have read their own inputs and initialized their tracer_args.

@@ -52,7 +52,7 @@ class ProjectedField(Protocol):
 class TomographicBin(YAMLSerializable):
     """Named galaxy-bin descriptor for a two-point Source.
 
-    It records the SACC tracer name, the redshift grid and sampled inferred
+    It records the SACC tracer name, the redshift grid and sampled
     redshift distribution, and the measurement types available for the bin.
     """
 

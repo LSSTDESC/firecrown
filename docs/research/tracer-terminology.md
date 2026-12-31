@@ -161,7 +161,7 @@ represent either a lens sample or a source-galaxy sample.
 
 A named, data-side object in a SACC file that identifies a tracer or external
 data category and that SACC data points refer to by name. It may carry
-calibration or bin metadata, such as an inferred redshift distribution, a map
+calibration or bin metadata, such as a redshift distribution, a map
 beam, survey information, or cluster-bin coordinates. It may also carry no
 attributes beyond its name.
 

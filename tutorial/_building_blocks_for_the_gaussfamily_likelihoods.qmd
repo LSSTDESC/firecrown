@@ -39,7 +39,7 @@ It can be used in two-point statistics involving CMB convergence, including cros
 For each `Source` type, a *data class*[^dataclass] holds the inputs needed to build its Firecrown `Tracer` objects.
 A galaxy `Source` can have a list of objects that modify those inputs.
 When the `Source` is evaluated, each object's `apply` method takes the current argument object and returns the arguments for the next step.
-For example, `PhotoZShift` models redshift calibration bias by shifting the inferred redshift distribution $dN/dz$.
+For example, `PhotoZShift` models redshift calibration bias by shifting the redshift distribution $dN/dz$.
 The CMB convergence `Source` does not use the `SourceGalaxySystematic` hierarchy used by `NumberCounts` and `WeakLensing`.
 
 The API uses names such as `SourceSystematic` for objects that configure the prediction. The effect being represented is a systematic; the prescription used to represent it, such as a separate redshift shift for each bin, is a modeling choice.

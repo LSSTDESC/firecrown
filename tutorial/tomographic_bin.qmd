@@ -13,15 +13,15 @@ The galaxy redshift distributions play a crucial role in modeling the distributi
 
 ## Overview
 
-Firecrown uses `TomographicBin` objects to describe galaxy bins. Each descriptor contains a bin name, a redshift grid, the inferred true-redshift distribution on that grid, and the available measurement types.
+Firecrown uses `TomographicBin` objects to describe galaxy bins. Each descriptor contains a bin name, a redshift grid, the true-redshift distribution on that grid, and the available measurement types.
 Additionally, Firecrown utilizes metadata dataclasses to handle metadata and calibration data pertinent to cosmological analyses.
 These dataclasses can be constructed directly, extracted from SACC objects, or generated through Firecrown's provided functionalities.
 
 This document outlines the process of creating `TomographicBin` objects directly and demonstrates their utilization in cosmological analyses.
 
-## Creating an `TomographicBin` Object
+## Creating a `TomographicBin` Object
 
-In this example, `bin_name` identifies the lens sample's tomographic bin, `z` is the redshift grid, and `dndz` represents the inferred distribution of true redshifts for galaxies selected into the bin. The `measurements` field records which measurement types are available.
+In this example, `bin_name` identifies the lens sample's tomographic bin, `z` is the redshift grid, and `dndz` represents the redshift distribution for galaxies selected into the bin. The `measurements` field records which measurement types are available.
 
 The `TomographicBin` object can be created by providing the following parameters:
 ```{python}
@@ -40,7 +40,7 @@ lens0 = TomographicBin(
 
 This dataclass can be serialized, but the resulting object will not be human-readable.
 To obtain a human-readable format, Firecrown introduces generators that describe the data layout in a more readable way.
-This is described in the [tutorial on inferred distribution serialization](inferred_zdist_serialization.qmd).
+This is described in the [tutorial on redshift distribution serialization](inferred_zdist_serialization.qmd).
 
 ## Creating a `TwoPointHarmonic` Object
 
@@ -182,7 +182,7 @@ data = pd.DataFrame(
 ## Conclusion
 
 This document has provided an overview of Firecrown's capabilities in representing galaxy redshift distributions and utilizing them in cosmological analyses.
-The `TomographicBin` object describes a galaxy bin, including its inferred redshift distribution and available measurement types.
+The `TomographicBin` object describes a galaxy bin, including its redshift distribution and available measurement types.
 The `TwoPointHarmonic` object is used to encapsulate the two-point correlation function in harmonic space, while the `TwoPoint` object encapsulates the theoretical model for the two-point correlation function.
 These objects are essential for modeling the distribution of galaxies within specific photometric redshift bins and are crucial for cosmological analyses.
 

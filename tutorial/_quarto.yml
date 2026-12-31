@@ -47,7 +47,7 @@ website:
             - section: "Tomographic Bins"
               contents:
                 - href: tomographic_bin.qmd
-                  text: "Inferred Redshift Distributions"
+                  text: "Redshift Distributions"
                 - href: inferred_zdist_generators.qmd
                   text: "Redshift Distribution Generators"
                 - href: inferred_zdist_serialization.qmd

@@ -50,9 +50,9 @@ def make_two_point_xy(
     tracer_names: mdt.TracerNames,
     data_type: str,
 ) -> mdt.TwoPointXY:
-    """Build a mdt.TwoPointXY object from the inferred galaxy z distributions.
+    """Build a mdt.TwoPointXY object from projected-field descriptors.
 
-    The mdt.TwoPointXY object is built from the inferred galaxy z distributions,
+    The mdt.TwoPointXY object is built from the projected-field descriptors,
     the data type, and the tracer names.
 
     :param projected_fields_dict: a dictionary of projected fields.

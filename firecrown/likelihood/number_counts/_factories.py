@@ -175,7 +175,7 @@ class NumberCountsFactory(BaseModel):
     def create(self, tomographic_bin: ProjectedField) -> NumberCounts:
         """Create a NumberCounts Source from projected-field metadata.
 
-        :param tomographic_bin: the inferred redshift distribution
+        :param tomographic_bin: the tomographic bin descriptor
         :returns: a fully initialized NumberCounts object
         """
         assert isinstance(tomographic_bin, TomographicBin)

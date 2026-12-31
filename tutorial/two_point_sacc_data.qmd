@@ -17,7 +17,7 @@ For an overview of the factory system, see [Two-Point Factory Basics](two_point_
 A `SACC` object provides the data-side inputs for a statistical analysis in Firecrown:
 
 - **SACC structural metadata**: Layout, data types, bin combinations, coordinates, indices, and SACC tracer names.
-- **SACC calibration**: Inferred redshift distributions $\mathrm{d}n/\mathrm{d}z$ attached to SACC tracers for galaxy bins.
+- **SACC calibration**: Redshift distributions $\mathrm{d}n/\mathrm{d}z$ attached to SACC tracers for galaxy bins.
 - **SACC measurements**: Extracted measured values (e.g., angular power spectra) with their structural metadata and covariance indices.
 - **SACC covariance**: The covariance matrix for the measurement entries.
 

@@ -875,7 +875,7 @@ def use_source_factory(
     measurement: Measurement,
     tp_factory: TwoPointFactory,
 ) -> WeakLensing | NumberCounts | CMBConvergence:
-    """Apply the factory to the inferred galaxy redshift distribution."""
+    """Apply the factory to the projected-field descriptor."""
     if measurement not in tomographic_bin.measurements:
         raise ValueError(
             f"Measurement {measurement} not found in inferred galaxy redshift "

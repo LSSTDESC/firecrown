@@ -32,7 +32,7 @@ Examples of these observables include galaxy number density, weak-lensing shear,
 The `Source` creates Firecrown `Tracer` objects that wrap Core Cosmology Library (CCL) tracers for computing predictions; it does not supply the measured values of the statistic.
 For more, visit the [introductory article](intro_article.qmd).
 
-Galaxy `Source` classes share a common requirement: an inferred redshift distribution.
+Galaxy `Source` classes share a common requirement: a redshift distribution.
 To address this, we use a shared `SourceGalaxyArgs` class, which includes the redshift distribution, a generic `scale` parameter, and a `field` parameter specifying the power spectrum field to use.
 The CMB lensing convergence source is not a `SourceGalaxy` subclass; it uses `CMBConvergenceArgs`, including a source redshift for the CMB last-scattering surface, and does not use the galaxy redshift-distribution argument hierarchy.
 
@@ -113,7 +113,7 @@ A systematic may affect only certain measurements; for example, photometric-reds
 
 The class `SourceSystematic`[^1] is the base class for all source systematics.
 Objects implementing this interface can model a systematic effect for a `Source`.
-For example, `PhotoZShift`[^2] models redshift calibration bias by shifting the inferred redshift distribution without changing bin membership or selection boundaries.
+For example, `PhotoZShift`[^2] models redshift calibration bias by shifting the redshift distribution without changing bin membership or selection boundaries.
 
 [^1]: `firecrown.likelihood.SourceSystematic` is the full name of this class.
 

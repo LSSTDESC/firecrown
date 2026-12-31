@@ -36,7 +36,7 @@ A `TwoPoint` statistic uses two `Source` components, one for each projected obse
 Each `Source` is associated with one SACC tracer name and creates one or more Firecrown `Tracer` objects that wrap the CCL tracers used in the prediction.
 
 A *systematic* is an effect represented in the model because it changes the relation between the inferred observable and its idealized theoretical counterpart.
-A *modeling choice* is an assumption or prescription used to make the prediction. For example, redshift calibration bias is a systematic; representing it as a shift of the inferred redshift distribution $dN/dz$ is a modeling choice.
+A *modeling choice* is an assumption or prescription used to make the prediction. For example, redshift calibration bias is a systematic; representing it as a shift of the redshift distribution $dN/dz$ is a modeling choice.
 When combining models of systematic effects, take care that they are compatible and do not double-count an effect.
 This is one of the parts of Firecrown that needs more development[^invitation]; we are working to identify the set of types and functions that will help make sure that only meaningful combinations of systematics are created, and that systematic effects are not double-counted.
 

@@ -63,12 +63,8 @@ A `pyccl.Tracer` describing the projection of a sky observable for use in angula
 _Avoid_: Source, SACC tracer, Firecrown `Tracer`
 
 **Tomographic bin**:
-A named galaxy-bin descriptor containing a redshift grid, an inferred redshift distribution, and the measurement types available for that bin.
+A named galaxy-bin descriptor containing a redshift grid, a redshift distribution (`dN/dz` or `n(z)`), and the measurement types available for that bin.
 _Avoid_: inferred redshift distribution
-
-**Inferred redshift distribution**:
-The estimated distribution of true redshift for a selected population, sampled on a redshift grid; commonly represented as `dN/dz` or `n(z)`.
-_Avoid_: tomographic bin
 
 **Projected field**:
 Firecrown metadata derived from a SACC tracer for use in constructing a two-point `Source`. Examples include a `TomographicBin` and `CMBLensing`.
@@ -95,7 +91,7 @@ _Avoid_: physical-distance cut
 ### 1.4 SACC Data
 
 **SACC tracer**:
-A named data-side object in a SACC file that data points refer to and that may carry calibration or bin metadata, such as an inferred redshift distribution, a map beam, survey information, or cluster-bin coordinates. A SACC tracer may also carry no attributes beyond its name.
+A named data-side object in a SACC file that data points refer to and that may carry calibration or bin metadata, such as a redshift distribution, a map beam, survey information, or cluster-bin coordinates. A SACC tracer may also carry no attributes beyond its name.
 _Avoid_: cosmological tracer, CCL tracer, Firecrown `Tracer`
 
 **SACC tracer name**:

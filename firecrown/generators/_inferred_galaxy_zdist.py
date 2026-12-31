@@ -1,4 +1,4 @@
-"""Generation of inferred galaxy redshift distributions."""
+"""Generation of galaxy redshift distributions and tomographic bins."""
 
 from functools import cache
 from itertools import pairwise
@@ -43,7 +43,7 @@ Y10_SOURCE_Z0 = 0.11
 
 
 class ZDistLSSTSRDOpt(TypedDict, total=False):
-    """Optional parameters for the LSST Inferred galaxy redshift distribution."""
+    """Optional parameters for the LSST galaxy redshift distribution."""
 
     max_z: float
     use_autoknot: bool
@@ -52,9 +52,9 @@ class ZDistLSSTSRDOpt(TypedDict, total=False):
 
 
 class ZDistLSSTSRD:
-    r"""LSST Inferred galaxy redshift distributions.
+    r"""LSST galaxy redshift distributions.
 
-    Inferred galaxy redshift distribution is based on the LSST Science
+    This galaxy redshift distribution is based on the LSST Science
     Requirements Document (SRD), equation 5. Note that the SRD fixes
     :math:`\beta = 2`.
 
@@ -73,7 +73,7 @@ class ZDistLSSTSRD:
         autoknots_reltol: float = 1.0e-4,
         autoknots_abstol: float = 1.0e-15,
     ) -> None:
-        """Initialize the LSST Inferred galaxy redshift distribution.
+        """Initialize the LSST galaxy redshift distribution.
 
         The true redshift distribution is integrated up to `max_z` to generate the
         photo-z distribution.
@@ -185,10 +185,10 @@ class ZDistLSSTSRD:
     def distribution(
         self, z: float | npt.NDArray[np.float64]
     ) -> float | npt.NDArray[np.float64]:
-        """Generate the inferred galaxy redshift distribution.
+        """Generate the galaxy redshift distribution.
 
         :param z: The redshifts at which to evaluate the distribution
-        :returns: The inferred galaxy redshift distribution
+        :returns: The galaxy redshift distribution
         """
         norma = self.alpha / (self.z0 * gamma((1.0 + self.beta) / self.alpha))
 
@@ -264,14 +264,14 @@ class ZDistLSSTSRD:
         return result
 
     def compute_distribution(self, sigma_z: float) -> Ncm.StatsDist1d:
-        """Generate the inferred galaxy redshift distribution.
+        """Generate the photo-z convolved galaxy redshift distribution.
 
         Computes the distribution by convolving the true distribution with a
         Gaussian. The convolution is computed using the AutoKnots algorithm of
         NumCosmo.
 
         :param sigma_z: The resolution parameter
-        :returns: The inferred galaxy redshift distribution
+        :returns: The convolved galaxy redshift distribution
         """
 
         def m2lndist(z: float, _: object) -> float:
@@ -298,12 +298,12 @@ class ZDistLSSTSRD:
         return stats
 
     def compute_true_distribution(self) -> Ncm.StatsDist1d:
-        """Generate the inferred galaxy redshift distribution.
+        """Generate the true galaxy redshift distribution.
 
         Computes the distribution without the convolution with the Gaussian.
         That is, the true redshift distribution.
 
-        :returns: The inferred galaxy redshift distribution
+        :returns: The true galaxy redshift distribution
         """
 
         def m2lndist(z: float, _: object) -> float:
@@ -371,16 +371,16 @@ class ZDistLSSTSRD:
         name: str,
         measurements: set[Measurement],
     ) -> TomographicBin:
-        """Generate the inferred galaxy redshift distribution in bins.
+        """Generate a tomographic bin with its galaxy redshift distribution.
 
         :param zpl: The lower bound of the integration
         :param zpu: The upper bound of the integration
         :param sigma_z: The resolution parameter
         :param z: The redshifts at which to evaluate the distribution
-        :param name: The name of the distribution
-        :param measurements: The set of measurements of the distribution
+        :param name: The name of the tomographic bin
+        :param measurements: The set of measurements available for the bin
 
-        :returns: The inferred galaxy redshift distribution
+        :returns: The generated tomographic bin
         """
 
         def _P(z: float, _: object) -> float:
@@ -456,7 +456,7 @@ Grid1D = LinearGrid1D | RawGrid1D
 
 
 class ZDistLSSTSRDBin(BaseModel):
-    """LSST Inferred galaxy redshift distributions in bins."""
+    """Configuration for a single LSST tomographic bin."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -474,7 +474,7 @@ class ZDistLSSTSRDBin(BaseModel):
         return make_measurements_dict(value)
 
     def generate(self, zdist: ZDistLSSTSRD) -> TomographicBin:
-        """Generate the inferred galaxy redshift distribution in bins."""
+        """Generate the tomographic bin."""
         return zdist.binned_distribution(
             zpl=self.zpl,
             zpu=self.zpu,
@@ -486,7 +486,7 @@ class ZDistLSSTSRDBin(BaseModel):
 
 
 class ZDistLSSTSRDBinCollection(BaseModel):
-    """LSST Inferred galaxy redshift distributions in bins."""
+    """Configuration for a collection of LSST tomographic bins."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -500,7 +500,7 @@ class ZDistLSSTSRDBinCollection(BaseModel):
     autoknots_abstol: float = 1.0e-15
 
     def generate(self) -> list[TomographicBin]:
-        """Generate the inferred galaxy redshift distributions in bins."""
+        """Generate the list of tomographic bins."""
         zdist = ZDistLSSTSRD(
             alpha=self.alpha,
             beta=self.beta,

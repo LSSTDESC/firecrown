@@ -75,7 +75,7 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_data = load_sacc_data(sacc_file)
 
     # Initialize likelihood with SACC data
-    # The statistics read the supplied power spectra, the Sources read the inferred
+    # The statistics read the supplied power spectra, the Sources read the
     # redshift distributions, and the likelihood loads the covariance.
     likelihood.read(sacc_data)
 
