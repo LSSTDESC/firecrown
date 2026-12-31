@@ -13,7 +13,15 @@ We recommend using `conda` (or `mamba`/`miniforge`) to manage your development e
    cd firecrown
    ```
 
-2. **Create and activate the environment:**
+2. **Create the environment and install Firecrown in development mode**, from
+   `environment.yml` or from a lockfile. A lockfile gives you the same package
+   versions as the CI test jobs, but needs `conda-lock`, supports only
+   `linux-64` and `osx-arm64`, and lacks new releases until the lockfiles are
+   regenerated. `environment.yml` needs only `conda` and installs the newest
+   compatible releases, which can differ from what CI tests and can
+   occasionally fail to solve or build.
+
+   Using `environment.yml`:
 
    ```bash
    # On macOS, prefix the next command with
@@ -21,12 +29,17 @@ We recommend using `conda` (or `mamba`/`miniforge`) to manage your development e
    # or isitgr may be installed with a Linux library that cannot be loaded.
    conda env create --name firecrown_developer --file environment.yml
    conda activate firecrown_developer
+   make install
    ```
 
-3. **Install Firecrown in development mode:**
+   This does not build the CosmoSIS Standard Library; see the
+   [developer installation](docs/developer_installation.rst) for those steps.
+
+   Using a lockfile (also needs `git`):
 
    ```bash
-   make install
+   ./tools/create-worktree-environment  # includes CosmoSIS and Firecrown
+   conda activate ./.conda-env
    ```
 
 ## Recommended Developer Workflow

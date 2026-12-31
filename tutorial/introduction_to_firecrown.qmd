@@ -149,7 +149,14 @@ Note that this is *not* the directory in which the conda environment is created,
 git clone https://github.com/LSSTDESC/firecrown.git    
 ```
 
-## Installation of dependencies
+## Two ways to install the dependencies
+
+You can create the development environment from `environment.yml` or from a lockfile.
+
+-   A lockfile gives you the same package versions as the CI test jobs, but needs `conda-lock`, supports only `linux-64` and `osx-arm64`, and lacks new releases until the lockfiles are regenerated.
+-   `environment.yml` needs only `conda` and installs the newest compatible releases, which can differ from what CI tests and can occasionally fail to solve or build.
+
+## Installation using `environment.yml`
 
 These instructions will create a new conda environment containing all the packages used in development.
 (Note you may need to scroll down in the listing of instructions.)
@@ -181,6 +188,17 @@ cd firecrown
 python -m pip install --no-deps --editable ${PWD}
 ```
 
+## Installation using a lockfile
+
+-   Needs `conda`, `conda-lock`, and `git` on your `PATH`.
+-   Installs the Python 3.14 lockfile into `.conda-env` inside the repository, builds the CSL, and installs Firecrown in editable mode.
+
+```{.bash}
+cd firecrown
+./tools/create-worktree-environment
+conda activate ./.conda-env
+```
+
 ## Setting your environment for development
 
 Each time you want to do development in a new shell session you need to activate the conda environment.
@@ -191,6 +209,8 @@ Then change into your clone of the Firecrown repository:
 conda activate firecrown_developer
 cd /path/to/firecrown
 ```
+
+If you installed from a lockfile, use `conda activate ./.conda-env` from the repository directory.
 
 -   `CSL_DIR` is used in CosmoSIS *ini* files to allow CosmoSIS to be run from any directory.
 
