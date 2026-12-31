@@ -136,7 +136,7 @@ class SpecZFoGFactory(BaseModel):
     ] = FoGKernel.GAUSSIAN
 
     def create(self, bin_name: str) -> SpecZFoG:
-        """Create a SpecZFoG object with the given tracer name.
+        """Create a SpecZFoG object for a SACC tracer name.
 
         :param bin_name: the name of the bin
         :returns: the created SpecZFoG object

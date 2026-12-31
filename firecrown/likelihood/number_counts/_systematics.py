@@ -220,10 +220,10 @@ class SpecZFoG(NumberCountsSystematic):
     def __init__(
         self, sacc_tracer: str, kernel: FoGKernel = FoGKernel.GAUSSIAN
     ) -> None:
-        """Create a SpecZFoG object, using the specified tracer name.
+        """Create a SpecZFoG object with the given name.
 
-        :param sacc_tracer: the name of the tracer in the SACC file. This is used
-            as a prefix for its parameters.
+        :param sacc_tracer: The SACC tracer name, used as a prefix for this
+            object's parameters.
         :param kernel: the kernel of the convolution. A value that is not in
             FoGKernel raises a ValueError.
         """
@@ -242,7 +242,7 @@ class SpecZFoG(NumberCountsSystematic):
     def apply(
         self, tools: ModelingTools, tracer_arg: NumberCountsArgs
     ) -> NumberCountsArgs:
-        """Apply a convolution to the spec-z distribution of a source.
+        """Apply a convolution to the spec-z distribution of a Source.
 
         :param tools: currently unused, but required by interface
         :param tracer_arg: the original NumberCountsArgs to which to apply the

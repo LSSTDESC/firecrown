@@ -982,7 +982,7 @@ def test_nc_speczfog_from_yaml(
     kernel: str,
     transform: FogTransform,
 ) -> None:
-    """Check the C_ells of a source with RSD and FoG created from YAML."""
+    """Check the C_ells of a Source with RSD and FoG created from YAML."""
     factory = base_model_from_yaml(
         nc.NumberCountsFactory,
         f"""

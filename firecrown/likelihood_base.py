@@ -1127,8 +1127,8 @@ class SourceGalaxySelectField(
 class SourceGalaxySelectFieldFactory(BaseModel):
     """Factory class for SourceGalaxySelectField objects.
 
-    Used as a global systematic, it selects the 3D field of every source created by a
-    weak lensing or number counts factory.
+    Listed in a factory's ``global_systematics``, it selects the 3D field of every
+    Source created by a weak lensing or number counts factory.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -1146,7 +1146,7 @@ class SourceGalaxySelectFieldFactory(BaseModel):
     def create(self, bin_name: str) -> SourceGalaxySelectField[SourceGalaxyArgs]:
         """Required by the interface, but raises an error.
 
-        SourceGalaxySelectField systematics cannot be per-bin.
+        SourceGalaxySelectField cannot be per-bin.
         """
         raise ValueError("SourceGalaxySelectField cannot be per-bin.")
 

@@ -114,7 +114,7 @@ class LinearAlignmentSystematic(WeakLensingSystematic):
     """
 
     def __init__(self, sacc_tracer: None | str = None, alphag: None | float = 1.0):
-        """Create a LinearAlignmentSystematic object, using the specified tracer name.
+        """Create a LinearAlignmentSystematic object with the given name.
 
         :param sacc_tracer: The SACC tracer name, used as a prefix for this
             object's parameters.
@@ -305,7 +305,7 @@ class TattAlignmentSystematic(WeakLensingSystematic):
     def __init__(
         self, sacc_tracer: None | str = None, include_z_dependence: bool = False
     ):
-        """Create a TattAlignmentSystematic object, using the specified tracer name.
+        """Create a TattAlignmentSystematic object with the given name.
 
         :param sacc_tracer: The SACC tracer name, used as a prefix for this
             object's parameters.
@@ -426,10 +426,10 @@ class HMAlignmentSystematic(WeakLensingSystematic):
     """
 
     def __init__(self, _: None | str = None):
-        """Create a HMAlignmentSystematic object, using the specified tracer name.
+        """Create a HMAlignmentSystematic object.
 
-        :param sacc_tracer: The SACC tracer name, used as a prefix for this
-            object's parameters.
+        The optional argument is accepted and ignored: this object's parameters
+        have no prefix.
         """
         super().__init__()
 
