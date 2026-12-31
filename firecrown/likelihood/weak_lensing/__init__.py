@@ -30,6 +30,7 @@ from firecrown.likelihood.weak_lensing._systematics import (
 from firecrown.likelihood_base import (
     PhotoZShiftandStretchFactory,
     PhotoZShiftFactory,
+    SourceGalaxySelectFieldFactory,
 )
 
 __all__ = [
@@ -44,6 +45,7 @@ __all__ = [
     "PhotoZShiftandStretch",
     "PhotoZShiftandStretchFactory",
     "SelectField",
+    "SourceGalaxySelectFieldFactory",
     "TattAlignmentSystematic",
     "TattAlignmentSystematicFactory",
     "WeakLensing",

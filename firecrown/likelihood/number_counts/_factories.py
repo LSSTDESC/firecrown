@@ -11,13 +11,16 @@ from firecrown.likelihood.number_counts._args import NumberCountsArgs
 from firecrown.likelihood.number_counts._source import NumberCounts
 from firecrown.likelihood.number_counts._systematics import (
     ConstantMagnificationBiasSystematic,
+    FoGKernel,
     LinearBiasSystematic,
     MagnificationBiasSystematic,
     PTNonLinearBiasSystematic,
+    SpecZFoG,
 )
 from firecrown.likelihood_base import (
     PhotoZShiftandStretchFactory,
     PhotoZShiftFactory,
+    SourceGalaxySelectFieldFactory,
     SourceGalaxySystematic,
 )
 from firecrown.metadata_types import ProjectedField, TomographicBin, TypeSource
@@ -117,13 +120,46 @@ class ConstantMagnificationBiasSystematicFactory(BaseModel):
         raise ValueError("ConstantMagnificationBiasSystematic cannot be global.")
 
 
+class SpecZFoGFactory(BaseModel):
+    """Factory class for SpecZFoG objects."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: Annotated[
+        Literal["SpecZFoGFactory"],
+        Field(description="The type of the systematic."),
+    ] = "SpecZFoGFactory"
+
+    kernel: Annotated[
+        FoGKernel,
+        Field(description="The kernel of the Fingers-of-God convolution."),
+    ] = FoGKernel.GAUSSIAN
+
+    def create(self, bin_name: str) -> SpecZFoG:
+        """Create a SpecZFoG object with the given tracer name.
+
+        :param bin_name: the name of the bin
+        :returns: the created SpecZFoG object
+        """
+        return SpecZFoG(bin_name, kernel=self.kernel)
+
+    def create_global(self) -> SpecZFoG:
+        """Required by the interface, but raises an error.
+
+        SpecZFoG systematics cannot be global.
+        """
+        raise ValueError("SpecZFoG cannot be global.")
+
+
 NumberCountsSystematicFactory = Annotated[
     PhotoZShiftFactory
     | PhotoZShiftandStretchFactory
     | LinearBiasSystematicFactory
     | PTNonLinearBiasSystematicFactory
     | MagnificationBiasSystematicFactory
-    | ConstantMagnificationBiasSystematicFactory,
+    | ConstantMagnificationBiasSystematicFactory
+    | SourceGalaxySelectFieldFactory
+    | SpecZFoGFactory,
     Field(discriminator="type", union_mode="left_to_right"),
 ]
 
@@ -133,11 +169,13 @@ def _as_number_counts_systematic(
 ) -> SourceGalaxySystematic[NumberCountsArgs]:
     """Bind a systematic created by a domain-agnostic factory to NumberCountsArgs.
 
-    PhotoZShiftFactory and PhotoZShiftandStretchFactory are shared (defined once in
+    PhotoZShiftFactory, PhotoZShiftandStretchFactory, and
+    SourceGalaxySelectFieldFactory are shared (defined once in
     ``firecrown.likelihood_base``) and build systematics generically over the common
-    ``SourceGalaxyArgs`` base. Their ``apply()`` only reads/replaces the ``z`` and
-    ``dndz`` fields declared on that base via ``dataclasses.replace``, which
-    preserves the caller's concrete args subtype, so treating the result as
+    ``SourceGalaxyArgs`` base. Their ``apply()`` only reads/replaces the ``z``,
+    ``dndz``, and ``field`` fields declared on that base via
+    ``dataclasses.replace``, which preserves the caller's concrete args subtype, so
+    treating the result as
     ``SourceGalaxySystematic[NumberCountsArgs]`` is safe at runtime even though the
     generic is invariant. Systematics that are already NumberCountsArgs-specific
     (e.g. LinearBiasSystematic) pass through unchanged.

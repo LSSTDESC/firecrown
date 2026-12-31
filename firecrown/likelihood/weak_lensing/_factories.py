@@ -17,6 +17,7 @@ from firecrown.likelihood.weak_lensing._systematics import (
 from firecrown.likelihood_base import (
     PhotoZShiftandStretchFactory,
     PhotoZShiftFactory,
+    SourceGalaxySelectFieldFactory,
     SourceGalaxySystematic,
 )
 from firecrown.metadata_types import ProjectedField, TomographicBin, TypeSource
@@ -111,7 +112,8 @@ WeakLensingSystematicFactory = Annotated[
     | PhotoZShiftandStretchFactory
     | MultiplicativeShearBiasFactory
     | LinearAlignmentSystematicFactory
-    | TattAlignmentSystematicFactory,
+    | TattAlignmentSystematicFactory
+    | SourceGalaxySelectFieldFactory,
     Field(discriminator="type", union_mode="left_to_right"),
 ]
 
@@ -121,11 +123,13 @@ def _as_weak_lensing_systematic(
 ) -> SourceGalaxySystematic[WeakLensingArgs]:
     """Bind a systematic created by a domain-agnostic factory to WeakLensingArgs.
 
-    PhotoZShiftFactory and PhotoZShiftandStretchFactory are shared (defined once in
+    PhotoZShiftFactory, PhotoZShiftandStretchFactory, and
+    SourceGalaxySelectFieldFactory are shared (defined once in
     ``firecrown.likelihood_base``) and build systematics generically over the common
-    ``SourceGalaxyArgs`` base. Their ``apply()`` only reads/replaces the ``z`` and
-    ``dndz`` fields declared on that base via ``dataclasses.replace``, which
-    preserves the caller's concrete args subtype, so treating the result as
+    ``SourceGalaxyArgs`` base. Their ``apply()`` only reads/replaces the ``z``,
+    ``dndz``, and ``field`` fields declared on that base via
+    ``dataclasses.replace``, which preserves the caller's concrete args subtype, so
+    treating the result as
     ``SourceGalaxySystematic[WeakLensingArgs]`` is safe at runtime even though the
     generic is invariant. Systematics that are already WeakLensingArgs-specific
     (e.g. MultiplicativeShearBias) pass through unchanged.

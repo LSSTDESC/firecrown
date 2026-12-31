@@ -51,11 +51,15 @@ def build_likelihood(params: NamedParameters) -> tuple[ConstGaussian, ModelingTo
     sacc_data = load_sacc_data(sacc_file)
 
     # Choose the baryon-modified matter power spectrum for the shear prediction.
-    baryon_systematic = wl.SelectField(field="delta_matter_baryons")
-
-    # Create weak lensing source with photo-z shift and baryon field
-    pzshift = wl.PhotoZShift(sacc_tracer="src0")
-    src0 = wl.WeakLensing(sacc_tracer="src0", systematics=[pzshift, baryon_systematic])
+    # The factory gives each weak-lensing Source its own photo-z shift, and the
+    # modifier below registers the selected power spectrum.
+    wl_factory = wl.WeakLensingFactory(
+        per_bin_systematics=[wl.PhotoZShiftFactory()],
+        global_systematics=[
+            wl.SourceGalaxySelectFieldFactory(field_name="delta_matter_baryons")
+        ],
+    )
+    src0 = wl_factory.create_from_metadata_only("src0")
 
     # Create two-point statistics for cosmic shear
     stats = [
