@@ -216,6 +216,16 @@ cache keys in `.github/workflows/ci-reusable.yml`.
 This avoids routine conda solves on standard pull request cache misses and
 aligns pull request environment behavior with nightly mode.
 
+The PR entry workflow in `.github/workflows/ci.yml` sets a per-PR
+`concurrency` group with `cancel-in-progress` enabled only for `pull_request`
+events.
+Pushing a new commit to a pull request cancels any superseded in-progress CI
+run for that PR, so only the latest push is guaranteed a complete result.
+Manually dispatched (`workflow_dispatch`) runs use `github.run_id` in the
+concurrency group and keep `cancel-in-progress` disabled, and neither
+`.github/workflows/ci-reusable.yml` nor `.github/workflows/nightly.yml`
+configures run cancellation, so manual and nightly runs are never cancelled.
+
 To preserve dependency-drift signal in pull request context,
 `.github/workflows/ci.yml` defines a routing and admission job plus a
 non-blocking rebuild-drift canary. The routing job uses the production
