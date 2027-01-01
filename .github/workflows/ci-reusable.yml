@@ -345,7 +345,7 @@ jobs:
           if-no-files-found: warn
       - name: Upload coverage reports to Codecov
         if: ${{ matrix.coverage == true }}
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           files: ./coverage.xml
           fail_ci_if_error: true
