@@ -45,6 +45,7 @@ For maintenance releases, `release-check` requires the checked-out branch to be 
 On a support branch, `make api-support-check` compares `HEAD` with the highest numeric `vX.Y.Z` tag for that line and fails if public API breaks are found. It reports no changes when `HEAD` is the tag's commit. The API notes file is a Markdown draft to review and incorporate into release notes; it does not replace GitHub's generated notes automatically. Keep it outside `dist/`, which `release-sdist` clears. PR CI publishes the PR's API changes relative to its target branch at the merge base in its job summary, and blocks support-branch PRs with breaks (master PRs are informational).
 
 Before running any release target, activate the `firecrown_developer` conda environment so the release tooling, documentation tools, and test dependencies come from the project developer environment.
+Create this environment from `environment.yml`, as described in the [developer installation](docs/developer_installation.rst); the release targets do not accept the `.conda-env` of a lockfile installation.
 Run `conda activate firecrown_developer` before invoking the release targets.
 Ensure that GitHub CLI is installed and authenticated for `github.com`.
 Run `gh auth status --hostname github.com` to confirm the current login.

@@ -23,6 +23,12 @@ git clone https://github.com/LSSTDESC/firecrown.git
 
 These instructions will create a new conda environment containing all the packages used in development.
 This includes testing and code verification tools used during the development process.
+You can create it from `environment.yml` or from a lockfile.
+A lockfile gives you the same package versions as the CI test jobs, but needs `conda-lock`, supports only `linux-64` and `osx-arm64`, and lacks new releases until the lockfiles are regenerated.
+`environment.yml` needs only `conda` and installs the newest compatible releases, which can differ from what CI tests and can occasionally fail to solve or build.
+
+### Using `environment.yml`
+
 We use the command `conda` in these instructions, but you may prefer instead to use `mamba`.
 The Mamba version of Conda is typically faster when *solving* environments, which is done both on installation and during updates of the environment.
 
@@ -31,11 +37,11 @@ The `cosmosis-build-standard-library` command below will clone and then build th
 We recommend doing this in the directory in which the conda environment resides.
 We have found this helps to make sure that only one version of the CSL is associated with any development efforts using the associated installation of CosmoSIS.
 It also makes it easier to keep all of the products in the conda environment consistent when updating is needed.
-Because the CI system is typically using the newest environment available, developers will periodoically need to update their own development environments.
 
 ```{.bash}
-# conda env update, when run as suggested, is able to create a new environment, as
-# well as updating an existing environment.
+# On macOS, prefix the next command with
+#     MAKEFLAGS=SFFLAGS=-dynamiclib PIP_NO_CACHE_DIR=1
+# or isitgr may be installed with a Linux library that cannot be loaded.
 conda env create --name firecrown_developer --file firecrown/environment.yml
 conda activate firecrown_developer
 # CSL_DIR is defined whenever you activate the conda environment.
@@ -56,4 +62,15 @@ popd
 cd firecrown
 # And finally make an editable (developer) installation of firecrown into the conda environment
 python -m pip install --no-deps --editable ${PWD}
+```
+
+### Using a lockfile
+
+This needs `conda`, `conda-lock`, and `git` on your `PATH`.
+The script installs the Python 3.14 lockfile into `.conda-env` inside the repository, builds the CSL, and installs Firecrown in editable mode.
+
+```{.bash}
+cd firecrown
+./tools/create-worktree-environment
+conda activate ./.conda-env
 ```

@@ -28,7 +28,7 @@ The continuous integration (CI) testing system used for Firecrown will run tests
 Failure by any one of these will cause the CI system to automatically reject the pull request.
 In order to make it easier to get your pull request passed, these instructions include all the necessary software in the conda environment used for development.
 Please see the end of this page for a listing of what the CI system will run, and how to run the same tests yourself.
-Note that the CI system is typically using the latest (compatible) version of all the Firecrown dependencies; this is one of the reasons it is best practice to keep the dependencies of your development environment up-to-date.
+The CI test jobs install their dependencies from the lockfiles in ``.github/conda-lock``.
 
 Clone the Firecrown repository
 ==============================
@@ -46,6 +46,13 @@ Installation of dependencies
 
 These instructions will create a new conda environment containing all the packages used in development.
 This includes testing and code verification tools used during the development process.
+You can create it from ``environment.yml`` or from a lockfile.
+A lockfile gives you the same package versions as the CI test jobs, but needs ``conda-lock``, supports only ``linux-64`` and ``osx-arm64``, and lacks new releases until the lockfiles are regenerated.
+``environment.yml`` needs only ``conda`` and installs the newest compatible releases, which can differ from what CI tests and can occasionally fail to solve or build.
+
+Using ``environment.yml``
+-------------------------
+
 We use the command `conda` in these instructions, but you may prefer instead to use `mamba`.
 The Mamba version of Conda is typically faster when *solving* environments, which is done both on installation and during updates of the environment.
 
@@ -54,12 +61,9 @@ The `cosmosis-build-standard-library` command below will clone and then build th
 We recommend doing this in the directory in which the conda environment resides.
 We have found this helps to make sure that only one version of the CSL is associated with any development efforts using the associated installation of CosmoSIS.
 It also makes it easier to keep all of the products in the conda environment consistent when updating is needed.
-Because the CI system is typically using the newest environment available, developers will periodoically need to update their own development environments.
 
 .. code:: bash
 
-    # conda env update, when run as suggested, is able to create a new environment, as
-    # well as updating an existing environment.
     conda env create --name firecrown_developer --file firecrown/environment.yml
     conda activate firecrown_developer
     # CSL_DIR is defined whenever you activate the conda environment.
@@ -80,6 +84,44 @@ Because the CI system is typically using the newest environment available, devel
     # And finally make an editable (developer) installation of firecrown into the conda environment
     python -m pip install --no-deps --editable ${PWD}
 
+Building ``isitgr`` on macOS
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+On macOS, replace the ``conda env create`` command above with:
+
+.. code:: bash
+
+    MAKEFLAGS=SFFLAGS=-dynamiclib PIP_NO_CACHE_DIR=1 \
+        conda env create --name firecrown_developer --file firecrown/environment.yml
+
+``isitgr`` is built from source, and by default links ``libgomp`` statically, which conda-forge's gfortran 15 and newer do not provide.
+The failed build is not reported: a Linux library shipped with the ``isitgr`` sources is installed instead, and importing ``pyccl`` then fails with ``slice is not valid mach-o file``.
+``MAKEFLAGS`` makes the build link dynamically, and ``PIP_NO_CACHE_DIR`` stops ``pip`` from reusing a broken package that it cached earlier.
+
+To repair an existing environment, activate it and run:
+
+.. code:: bash
+
+    python -m pip cache remove isitgr
+    MAKEFLAGS=SFFLAGS=-dynamiclib python -m pip install --no-cache-dir --force-reinstall --no-deps isitgr
+
+Using a lockfile
+----------------
+
+This needs ``conda``, ``conda-lock``, and ``git`` on your ``PATH``; CI uses ``conda-lock`` 4.0.5.
+From the directory in which you cloned the Firecrown repository, run:
+
+.. code:: bash
+
+    cd firecrown
+    ./tools/create-worktree-environment
+    conda activate ./.conda-env
+
+The script works in an ordinary clone as well as in a worktree.
+It installs the Python 3.14 lockfile into ``.conda-env`` inside the repository, sets ``CSL_DIR``, builds the CosmoSIS Standard Library, and installs Firecrown in editable mode.
+On macOS it also applies the ``isitgr`` build settings.
+If ``isitgr`` cannot be imported after installation, the script stops; run it again to rebuild the environment.
+
 Worktrunk worktrees
 ===================
 
@@ -87,9 +129,10 @@ Worktrunk worktrees
 It provides a convenient interface for creating, switching between, and removing worktrees, making it easier to work on multiple branches or tasks in parallel without repeatedly changing the state of a single working directory.
 In Firecrown, using Worktrunk is optional; the workflow described below can also be carried out using standard Git commands.
 
-New worktrees created with ``wt switch`` run ``tools/create-worktree-environment`` as a blocking pre-start hook.
-It installs the branch-local Python 3.14 lockfile into ``.conda-env``, configures ``CSL_DIR`` for that environment, builds the CosmoSIS Standard Library, and installs Firecrown in editable mode.
-This requires ``conda``, ``conda-lock``, and ``git``; the lockfile currently supports ``linux-64`` and ``osx-arm64``.
+New worktrees created with ``wt switch`` run ``tools/create-worktree-environment`` as a blocking pre-start hook, so they use the lockfile of their branch, as described above.
+
+The hook does not run for a worktree created with ``git worktree add``.
+In that case, run ``./tools/create-worktree-environment`` from the root of the new worktree.
 
 To use the worktree environment without activating it, run commands with ``conda run --prefix .conda-env COMMAND``.
 Alternatively, activate it using ``conda activate ./.conda-env`` from the worktree root.
@@ -136,6 +179,13 @@ Then change into your clone of the Firecrown repository:
     conda activate firecrown_developer
     cd /path/to/firecrown
 
+If you installed from a lockfile, use instead:
+
+.. code:: bash
+
+    cd /path/to/firecrown
+    conda activate ./.conda-env
+
 The tests can be run with :bash:`pytest`:
 
 .. code:: bash
@@ -174,32 +224,22 @@ Keeping your conda environment up-to-date
 Many of the packages in the ecosystem upon which Firecrown depends are under continuous development.
 In order to keep up with these developments it is necessary to periodically update your conda environment.
 How often you do so is a matter of personal taste.
-However, since the CI system typically uses the most up-to-date version of all dependencies, it is generally a good idea to make sure your environment is up-to-date before pushing commits to the repository.
-If you find that you have run all the required tests and tools (described above) successfully in your development build, but the CI system rejects a PR because of failures, the issue may be out-of-date dependencies.
-In this situation, updating your development environment is the easiest way to reproduce, and then fix, the problems found by the CI system.
+If you find that you have run all the required tests and tools (described above) successfully in your development build, but the CI system rejects a PR because of failures, the issue may be a difference between your dependencies and those in the lockfiles.
 
-Because not all of the products upon which Firecrown depends are installed with `conda` the instructions to update your environment have several steps.
-The order of these steps is important.
-If you get any errors regarding missing packages from the `pip` step, please try installing those packages with `conda` and then repeat the `pip` step.
-Please also file an issue in the GitHub issue tracker describing the failure.
+If you installed from a lockfile, run ``./tools/create-worktree-environment`` again after pulling changes, with the environment deactivated.
+It reinstalls the packages only if the lockfile has changed.
+
+The rest of this section applies to an environment created from ``environment.yml``.
+The most reliable way to update it is to remove it and install it again.
+First get the latest ``environment.yml``, then remove the environment:
 
 .. code:: bash
 
-    
-    # Update the packages installed with conda
-    # Make sure you have the firecrown_developer environment active.
-    conda update --all
-    
-    # Update the pip-installed products.
-    # The --no-deps flag is critical to avoid accidentally installing new packages
-    # with pip (rather than with conda).
-    python -m pip install --upgrade --no-deps autoclasstoc cobaya pygobject-stubs
-    # Rebuild the CSL
-    pushd ${CSL_DIR}
-    # Optionally, you may want to update to the newest version of the CSL
-    # To do so, use the following:
-    #      git pull
-    source ${CONDA_PREFIX}/bin/cosmosis-configure
-    make
-    # Move back to the firecrown repository
-    popd
+    cd /path/to/firecrown
+    git pull
+    conda deactivate
+    conda env remove --name firecrown_developer
+    cd ..
+
+Then repeat the commands given above for installation using ``environment.yml``, including the ``isitgr`` settings on macOS.
+This also builds the CosmoSIS Standard Library again, which was removed with the environment.

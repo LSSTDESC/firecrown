@@ -6,5 +6,12 @@ conda activate firecrown_developer
 cd /path/to/firecrown  # the directory into which you cloned the repository
 ```
 
+If you installed from a lockfile, use instead:
+
+```{.bash}
+cd /path/to/firecrown  # the directory into which you cloned the repository
+conda activate ./.conda-env
+```
+
 Activating the environment defines the environment variable `CSL_DIR`.
 It is used in CosmoSIS *ini* files to allow the `cosmosis` command to be run from any directory.
