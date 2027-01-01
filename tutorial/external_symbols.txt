@@ -19,6 +19,7 @@ Statistics
 
 # Environment variables (not Python symbols but may appear in code spans)
 CSL_DIR
+PATH
 
 # Type variables and generic terms
 T
