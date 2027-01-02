@@ -23,14 +23,20 @@
 # - Matrix: Covers OS (Linux/macOS) and Python versions defined in the job below.
 # - Optimization: Ubuntu + Python 3.12 performs coverage analysis.
 #
-# STAGE 3: DOWNSTREAM & DOCUMENTATION (Sequential - depends on Stage 2)
-# - Goal: Verify ecosystem integration and build stability.
-# - Actions: Tests with Smokescreen and Augur; full documentation verification.
-# - Optimization: Only runs if the main matrix succeeds to save resources.
+# STAGE 3: DOCUMENTATION AND DOWNSTREAM (Parallel with Stages 1 and 2)
+# - Goal: Report documentation and ecosystem breakage without waiting for the
+#   matrix.
+# - Jobs: "docs-verification" (make docs-verify) and "downstream-tests"
+#   (Smokescreen, then Augur).  Both run on Ubuntu with Python 3.13.
+# - Order: Smokescreen runs first because Augur's unpinned installs alter the
+#   locked environment.
+# - Cache: Both restore the matrix's environment cache and never save it, so
+#   the matrix is the only writer of that key.  On a miss each job builds a
+#   complete environment for its own use.
 #
 # MAINTENANCE NOTE:
-# When updating supported Python versions, only the matrix configuration
-# in Stage 2 needs to be changed. This header is intentionally abstract.
+# When updating supported Python versions, change the matrix configuration
+# in Stage 2.  The Stage 3 jobs pin one version from that matrix.
 #
 # MacOS Note:
 # Stage 2 includes a workaround for RPATH issues in 'isitgr' on macOS to
@@ -358,10 +364,9 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-  external-dependencies:
-    name: External dependencies and documentation
-    needs: [firecrown-miniforge]
-    runs-on: macos-latest
+  docs-verification:
+    name: Documentation verification
+    runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.ci_mode == 'nightly' && 60 || 360 }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -384,7 +389,7 @@ jobs:
         shell: bash -l {0}
         run: |
           echo "starting report environment and python"
-          echo "job=external-dependencies"
+          echo "job=docs-verification"
           echo "requested conda environment=${{ env.CONDA_ENV }}"
           echo "active conda environment=${CONDA_DEFAULT_ENV}"
           echo "requested python version=3.13"
@@ -421,9 +426,6 @@ jobs:
       - name: Install environment from lockfile if cache not hit
         shell: bash -l {0}
         if: ${{ steps.cache-lock.outputs.cache-hit != 'true' }}
-        # isitgr's Makefile links libgomp statically on macOS; conda-forge's gfortran >=15 ships no libgomp.a
-        env:
-          MAKEFLAGS: SFFLAGS=-dynamiclib
         run: |
           echo "=== Conda diagnostics ==="
           conda --version
@@ -453,12 +455,6 @@ jobs:
           which python
           echo $CONDA_DEFAULT_ENV
           python --version
-      - name: Remove redundant rpath and import isitgr on macOS if cache not hit
-        if: ${{ steps.cache-lock.outputs.cache-hit != 'true' }}
-        shell: bash -l {0}
-        run: |
-          install_name_tool -delete_rpath /Users/runner/miniconda3/envs/firecrown_developer/lib /Users/runner/miniconda3/envs/firecrown_developer/lib/python3.1?/site-packages/isitgr/isitgrlib.so || true
-          python -c "import isitgr"
       - name: Setting up CosmoSIS and Cobaya if cache not hit
         if: ${{ steps.cache-lock.outputs.cache-hit != 'true' }}
         shell: bash -l {0}
@@ -474,13 +470,128 @@ jobs:
           export CSL_DIR=${PWD}/cosmosis-standard-library
           conda env config vars set CSL_DIR=${CSL_DIR}
           popd
-      - name: Save conda-forge, CosmoSIS and Cobaya environment if cache not hit
-        if: ${{ steps.cache-lock.outputs.cache-hit != 'true' }}
-        id: cache-primes-save
-        uses: actions/cache/save@v6.1.0
+      - name: Setting up Firecrown
+        shell: bash -l {0}
+        run: |
+          echo "starting pip install --no-deps -e ."
+          pip install --no-deps -e .
+          echo "done with pip install --no-deps -e ."
+          echo "starting conda list"
+          conda list
+          echo "done with conda list"
+      - name: Build and verify tutorials and documentation
+        shell: bash -l {0}
+        run: |
+          echo "starting make docs-verify"
+          make docs-verify
+          echo "done with make docs-verify"
+
+  downstream-tests:
+    name: Downstream tests (Smokescreen and Augur)
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.ci_mode == 'nightly' && 60 || 360 }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - name: Setting up Miniforge
+        uses: conda-incubator/setup-miniconda@v4.1.0
+        with:
+          miniforge-version: latest
+          python-version: "3.13"
+          activate-environment: ${{ env.CONDA_ENV }}
+          auto-activate: true
+          conda-remove-defaults: true
+          use-mamba: false
+      - name: Install conda-lock
+        shell: bash -l {0}
+        run: conda run -n base python -m pip install conda-lock==${{ env.CONDA_LOCK_VERSION }}
+      - name: Report environment and Python
+        shell: bash -l {0}
+        run: |
+          echo "starting report environment and python"
+          echo "job=downstream-tests"
+          echo "requested conda environment=${{ env.CONDA_ENV }}"
+          echo "active conda environment=${CONDA_DEFAULT_ENV}"
+          echo "requested python version=3.13"
+          echo "starting python --version"
+          python --version
+          echo "done with python --version"
+          echo "done with report environment and python"
+      - name: Compute lock metadata
+        id: lock-meta
+        run: |
+          lockfile_path=".github/conda-lock/py3.13.conda-lock.yml"
+
+          if [[ ! -f "${lockfile_path}" ]]; then
+            echo "Missing lockfile: ${lockfile_path}" >&2
+            exit 1
+          fi
+
+          if command -v sha256sum &>/dev/null 2>&1; then
+            lockfile_hash=$(sha256sum "${lockfile_path}" | cut -d' ' -f1)
+          else
+            lockfile_hash=$(shasum -a 256 "${lockfile_path}" | cut -d' ' -f1)
+          fi
+
+          echo "lockfile_path=${lockfile_path}" >> "$GITHUB_OUTPUT"
+          echo "lockfile_hash=${lockfile_hash}" >> "$GITHUB_OUTPUT"
+        shell: bash
+      - name: Cache Conda env (lockfile)
+        uses: actions/cache/restore@v6.1.0
+        id: cache-lock
         with:
           path: ${{ env.CONDA }}/envs
-          key: ${{ steps.cache-lock.outputs.cache-primary-key }}
+          key: conda-${{ runner.os }}-${{ runner.arch }}-py3.13-lock-${{
+            steps.lock-meta.outputs.lockfile_hash }}-v${{ env.CACHE_VERSION }}
+      - name: Install environment from lockfile if cache not hit
+        shell: bash -l {0}
+        if: ${{ steps.cache-lock.outputs.cache-hit != 'true' }}
+        run: |
+          echo "=== Conda diagnostics ==="
+          conda --version
+          conda info
+          conda config --show solver
+          conda config --show channels
+          conda list conda || true
+          conda list conda-libmamba-solver || true
+          echo "=== Python (base) ==="
+          which python
+          echo $CONDA_DEFAULT_ENV
+          python --version
+          echo "=== Installing from unified lockfile ==="
+          echo "starting conda deactivate"
+          conda deactivate
+          echo "done with conda deactivate"
+          echo "starting conda env remove --name ${{ env.CONDA_ENV }}"
+          conda env remove --name ${{ env.CONDA_ENV }} -y -q || true
+          echo "done with conda env remove --name ${{ env.CONDA_ENV }}"
+          echo "starting conda run -n base conda-lock install --name ${{ env.CONDA_ENV }} ${{ steps.lock-meta.outputs.lockfile_path }}"
+          conda run -n base conda-lock install --name ${{ env.CONDA_ENV }} "${{ steps.lock-meta.outputs.lockfile_path }}"
+          echo "done with conda run -n base conda-lock install --name ${{ env.CONDA_ENV }} ${{ steps.lock-meta.outputs.lockfile_path }}"
+          echo "starting conda activate ${{ env.CONDA_ENV }}"
+          conda activate ${{ env.CONDA_ENV }}
+          echo "done with conda activate ${{ env.CONDA_ENV }}"
+          echo "=== Python (updated) ==="
+          which python
+          echo $CONDA_DEFAULT_ENV
+          python --version
+      - name: Setting up CosmoSIS and Cobaya if cache not hit
+        if: ${{ steps.cache-lock.outputs.cache-hit != 'true' }}
+        shell: bash -l {0}
+        run: |
+          # Sequential setup of dependencies to avoid environment corruption
+          echo "starting source ${CONDA_PREFIX}/bin/cosmosis-configure"
+          source ${CONDA_PREFIX}/bin/cosmosis-configure
+          echo "done with source ${CONDA_PREFIX}/bin/cosmosis-configure"
+          pushd ${CONDA_PREFIX}
+          echo "starting cosmosis-build-standard-library"
+          cosmosis-build-standard-library
+          echo "done with cosmosis-build-standard-library"
+          export CSL_DIR=${PWD}/cosmosis-standard-library
+          conda env config vars set CSL_DIR=${CSL_DIR}
+          popd
       - name: Create firecrown_developer environment
         shell: bash -l {0}
         run: |
@@ -501,12 +612,17 @@ jobs:
         with:
           repository: "lsstdesc/augur"
           path: "augur"
-      - name: Build and verify tutorials and documentation
+      # Smokescreen goes first: Augur's unpinned installs alter the locked environment
+      - name: Pip-install Smokescreen and test it
         shell: bash -l {0}
         run: |
-          echo "starting make docs-verify"
-          make docs-verify
-          echo "done with make docs-verify"
+          cd smokescreen
+          echo "starting pip install -e . (Smokescreen)"
+          pip install -e .
+          echo "done with pip install -e . (Smokescreen)"
+          echo "starting python -m pytest tests (Smokescreen)"
+          python -m pytest tests
+          echo "done with python -m pytest tests (Smokescreen)"
       - name: Pip-install Augur and test it
         shell: bash -l {0}
         run: |
@@ -521,13 +637,3 @@ jobs:
           export AUGUR_DIR=${PWD}
           python -m pytest augur/tests
           echo "done with python -m pytest . (Augur)"
-      - name: Pip-install Smokescreen and test it
-        shell: bash -l {0}
-        run: |
-          cd smokescreen
-          echo "starting pip install -e . (Smokescreen)"
-          pip install -e .
-          echo "done with pip install -e . (Smokescreen)"
-          echo "starting python -m pytest tests (Smokescreen)"
-          python -m pytest tests
-          echo "done with python -m pytest tests (Smokescreen)"

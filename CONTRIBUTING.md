@@ -210,6 +210,7 @@ interpret the API report in pull-request CI.
 3. **Verify Locally**: Run `make pre-commit` to ensure everything is in order. If you modified `dependencies.yaml`, also run `make deps-sync`, then `make conda-lock`, and commit the regenerated files.
 4. **Submit PR**: Once your tests pass locally, submit a Pull Request to the `master` branch.
 5. **CI Pipeline**: Our CI system will run the full test matrix on Ubuntu and macOS with various Python versions.
+   Documentation verification and the downstream tests (Smokescreen and Augur) run on Ubuntu alongside the matrix, so their failures appear without waiting for it.
    Pushing a new commit to a pull request cancels any superseded in-progress CI run for that PR, so only the latest push is guaranteed a complete result.
    Manually dispatched (`workflow_dispatch`) and nightly runs are never cancelled.
    Your PR must pass all CI checks before it can be merged.

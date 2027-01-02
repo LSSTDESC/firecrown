@@ -27,6 +27,7 @@ To prepare for converting a draft PR to one ready for review, please make sure t
 All the necessary tools are included in the `firecrown_developer` conda environment.
 They will be run by the CI system on every pull request, and a review for merging will not begin until they pass.
 Pushing a new commit to a pull request cancels any superseded in-progress CI run for that PR, so only the latest push is guaranteed a complete result.
+Documentation verification and the downstream tests (Smokescreen and Augur) run on Ubuntu without waiting for the compatibility matrix.
 
 
 As a shortcut, the script `pre-commit-check` can be run from the command line to check all the code quality tools are passing.
